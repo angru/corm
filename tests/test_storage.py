@@ -399,3 +399,24 @@ def test_iter_entities_is_lazy_and_reads_live_index():
     assert next(iterator) is user
     with pytest.raises(StopIteration):
         next(iterator)
+
+
+def test_get_entities_returns_identity_unique_snapshot_including_subclasses():
+    class Person(Entity):
+        pass
+
+    class Member(Person):
+        id: int = Field(pk=True)
+        alias: int = Field(pk=True)
+
+    storage = Storage()
+    member = Member({"id": 1, "alias": 10}, storage)
+    Person({}, storage)
+
+    snapshot = storage.get_entities(Person)
+    assert snapshot == [member]
+    assert snapshot is not storage.get_entities(Person)
+
+    Member({"id": 2, "alias": 20}, storage)
+    assert snapshot == [member]
+    assert len(storage.get_entities(Person)) == 2

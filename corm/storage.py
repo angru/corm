@@ -146,6 +146,10 @@ class Storage:
                 seen.add(id(entity))
                 yield entity
 
+    def get_entities(self, entity_type: type[_EntityT]) -> list[_EntityT]:
+        """Return a snapshot of indexed instances, including subclasses."""
+        return list(self.iter_entities(entity_type))
+
     def make_key_relation(
         self,
         field_from: object,
