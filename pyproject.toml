@@ -84,4 +84,4 @@ source = ["corm"]
 branch = true
 
 [tool.uv]
-default-groups = ["dev", "lint", "test"]
+default-groups = ["lint", "test"]
