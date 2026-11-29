@@ -1,7 +1,8 @@
 #!/bin/sh
 # Place the task diff for a read-only reviewer: .cache/review/{change.diff,paths.txt,identity.txt}.
 set -eu
-BASE=$(git merge-base HEAD main)
+BR=$(git rev-parse --verify -q main || git rev-parse --verify -q master)
+BASE=$(git merge-base HEAD "$BR")
 HEAD_SHA=$(git rev-parse HEAD)
 [ "$BASE" != "$HEAD_SHA" ] || { echo "no commits to review" >&2; exit 1; }
 mkdir -p .cache/review

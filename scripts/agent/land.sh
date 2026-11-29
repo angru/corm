@@ -10,7 +10,7 @@ scripts/agent/checks.sh >&2
 BRANCH="agent/$(printf '%s' "$SHA" | cut -c1-12)"
 git push -q origin "$SHA:refs/heads/$BRANCH"
 BODY=$(printf '%s\n\n%s\n' "Plan task: implemented and independently reviewed by agents in a Worker Board run, then approved by the owner." "Opened by Worker Board \`task-run\`.")
-URL=$(gh pr view "$BRANCH" --json url --jq .url 2>/dev/null || gh pr create --base main --head "$BRANCH" --title "$TITLE" --body "$BODY")
+URL=$(gh pr view "$BRANCH" --json url --jq .url 2>/dev/null || gh pr create --base master --head "$BRANCH" --title "$TITLE" --body "$BODY")
 gh pr merge "$URL" --match-head-commit "$SHA" --squash --delete-branch >&2
-git fetch -q origin main
+git fetch -q origin master
 printf '{"merged": "%s"}\n' "$URL"
