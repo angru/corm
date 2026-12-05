@@ -49,6 +49,9 @@ jobs:
           for example in docs/examples/*.py; do
             uv run --no-sync python "$example"
           done
+      - name: Test the FastAPI recipe
+        if: matrix.python-version == '3.14'
+        run: uv run --locked --group fastapi-example --group test pytest docs/recipes/test_fastapi_app.py
       - name: Upload coverage to Codecov
         if: matrix.python-version == '3.15'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
