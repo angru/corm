@@ -649,9 +649,12 @@
 <p>Stages 0–2 of the <a href="https://github.com/angru/corm/issues/26">roadmap</a> shipped in <a href="https://pypi.org/project/corm/0.0.4/">Corm 0.0.4</a>, including documentation and benchmarks.</p>
 <p>The following proposals are candidates for stage 3. Work begins when an external user requests a feature for a concrete use case.</p>
 <ul>
-<li><a href="https://github.com/angru/corm/issues/5">Query API</a></li>
+<li><a href="https://github.com/angru/corm/issues/5">Expanded Query API</a></li>
 <li><a href="https://github.com/angru/corm/issues/6">Exclude fields during entity creation</a></li>
 </ul>
+<p>Indexed entities are already available through <code>Storage.iter_entities()</code> and
+<code>Storage.get_entities()</code>. See
+<a href="../usage/storage/#enumerating-indexed-entities">Enumerating indexed entities</a>.</p>
 <p>For entities with the same class name in different modules, see
 <a href="../usage/relationships/#models-with-the-same-name">Models with the same name</a>.
 For independent requests or jobs, see
