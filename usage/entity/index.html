@@ -367,6 +367,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#slotted-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Slotted models
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#input-and-output-keys" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -739,6 +750,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#slotted-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Slotted models
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#input-and-output-keys" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -815,6 +837,26 @@ properties, other callables, and names starting with <code>_</code> stay out of 
 implicit field declarations. Annotations describe field types for editors and
 type checkers. corm uses relation annotations to infer related entity types and
 whether a field holds one entity or a list.</p>
+<h2 id="slotted-models">Slotted models</h2>
+<p>A plain <code>Entity</code> subclass gets an instance <code>__dict__</code> as usual. When
+subclassing <code>Entity</code> directly, declare <code>__slots__ = ()</code> to omit the instance
+dictionary. Annotated fields still read and write the wrapped dictionary, and
+slotted instances support weak references through <code>weakref.ref</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">weakref</span><span class="w"> </span><span class="kn">import</span> <span class="n">ref</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">corm</span><span class="w"> </span><span class="kn">import</span> <span class="n">Entity</span><span class="p">,</span> <span class="n">Storage</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Member</span><span class="p">(</span><span class="n">Entity</span><span class="p">):</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="n">member</span> <span class="o">=</span> <span class="n">Member</span><span class="p">({</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Amina"</span><span class="p">},</span> <span class="n">Storage</span><span class="p">())</span>
+<span class="k">assert</span> <span class="n">member</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"Amina"</span>
+<span class="k">assert</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">member</span><span class="p">,</span> <span class="s2">"__dict__"</span><span class="p">)</span>
+<span class="k">assert</span> <span class="n">ref</span><span class="p">(</span><span class="n">member</span><span class="p">)()</span> <span class="ow">is</span> <span class="n">member</span>
+</code></pre></div>
 <h2 id="input-and-output-keys">Input and output keys</h2>
 <p><code>origin</code> is the dictionary key a field reads and writes. It defaults to the
 attribute name. <code>destination</code> is the key used by <code>dict()</code> and defaults to
