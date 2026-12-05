@@ -95,11 +95,14 @@ Use `get_entities()` to take a snapshot of the indexed entities:
 users = store.get_entities(User)
 ```
 
-Each call returns a new list of indexed `User` instances, including subclass
-instances. Each object appears once by identity, and order is unspecified.
+Each call returns a new list of `User` instances from the primary-key index,
+including subclass instances. The same object appears only once even if it
+has multiple index entries, and order is unspecified.
 Adding an entity to the store after the call leaves the list's membership
 unchanged. The list holds references to the original objects, so changes to
 those objects are visible through the list.
+
+The [runnable example](../examples/query_collection.py) shows both effects.
 
 ## Finding the first matching entity
 

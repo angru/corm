@@ -7,10 +7,10 @@ All notable changes to corm are documented here. The format follows
 
 ### Added
 
-- Add `Storage.get_entities()` to return a new list of indexed entities by
-  type, including subclasses, with duplicates removed by identity and no
-  guaranteed order. Later additions leave the list's membership unchanged,
-  and edits to the listed objects remain visible.
+- Add `Storage.get_entities()` to return a new list of entities of the requested
+  type from the primary-key index, including subclasses. The list contains
+  each object once by identity, in unspecified order. Later additions leave
+  the list's membership unchanged, and edits to the listed objects remain visible.
 
 ## 0.1.0
 
