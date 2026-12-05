@@ -99,18 +99,28 @@ class EntityMeta(type):
 
 
 class Entity(metaclass=EntityMeta):
+    __slots__ = (
+        "__weakref__",
+        "_data",
+        "_paired_list_revisions",
+        "_paired_list_views",
+        "storage",
+    )
+
     _data: dict[str, t.Any]
     storage: "Storage"
     __pk_fields__: list[Field] | None = None
     __fields__: dict[str, Field]
     _field_load_groups: tuple[tuple[Field, ...], tuple[Field, ...]]
     _paired_fields: tuple[_OwningRelationField, ...]
-    _paired_list_revisions: dict[Field, int] | None = None
-    _paired_list_views: dict[Field, tuple["_PairedList"]] | None = None
+    _paired_list_revisions: dict[Field, int] | None
+    _paired_list_views: dict[Field, tuple["_PairedList"]] | None
 
     def __init__(self, data: dict[str, t.Any], storage: "Storage") -> None:
         self._data = data
         self.storage = storage
+        self._paired_list_revisions = None
+        self._paired_list_views = None
 
         for paired_field in self._paired_fields:
             paired_field._resolve_pair()

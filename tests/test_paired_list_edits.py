@@ -1,8 +1,42 @@
 import sys
+import weakref
 
 import pytest
 
 from corm import AccessMode, Entity, Field, KeyNested, Nested, Relationship, Storage
+
+
+def test_slotted_models_support_weakrefs_and_paired_list_edits():
+    class Target(Entity):
+        __slots__ = ()
+
+        owners: list["Owner"] = Relationship()
+
+    class Owner(Entity):
+        __slots__ = ()
+
+        targets: list[Target] = Nested(back_populates="owners")
+
+    class OrdinaryOwner(Owner):
+        pass
+
+    storage = Storage()
+    target = Target({}, storage)
+    owner = Owner({"targets": []}, storage)
+    assert not hasattr(owner, "__dict__")
+    assert weakref.ref(owner)() is owner
+    assert weakref.ref(target)() is target
+
+    targets = owner.targets
+    target.owners.append(owner)
+    assert owner.targets == [target]
+    assert target.owners == [owner]
+    targets.remove(target)
+    assert owner.targets == target.owners == []
+
+    ordinary = OrdinaryOwner({"targets": []}, storage)
+    ordinary.extra = "application state"
+    assert ordinary.extra == "application state"
 
 
 @pytest.fixture(params=[Nested, KeyNested])
