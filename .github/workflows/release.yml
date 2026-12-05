@@ -30,6 +30,30 @@ jobs:
         run: uv run --locked --group test pytest
       - name: Build distributions
         run: uv build --out-dir release/dist
+      - name: Verify installed wheel
+        run: |
+          smoke_dir="$(mktemp -d "${TMPDIR:-/tmp}/corm-wheel.XXXXXX")"
+          trap 'rm -rf "$smoke_dir"' EXIT
+
+          uv venv "$smoke_dir/venv"
+          uv pip install --python "$smoke_dir/venv/bin/python" --no-index release/dist/*.whl
+
+          cd "$RUNNER_TEMP"
+          "$smoke_dir/venv/bin/python" -I - <<'PY'
+          from importlib.resources import files
+
+          from corm import Entity, Field, Storage
+
+          assert files("corm").joinpath("py.typed").is_file(), "Missing corm/py.typed"
+
+          class Item(Entity):
+              id: int = Field(pk=True)
+
+          storage = Storage()
+          item = Item({"id": 1}, storage)
+          (found,) = storage.get_entities(Item)
+          assert found is item
+          PY
       - name: Upload distributions and release notes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
