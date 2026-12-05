@@ -15,6 +15,30 @@ implicit field declarations. Annotations describe field types for editors and
 type checkers. corm uses relation annotations to infer related entity types and
 whether a field holds one entity or a list.
 
+## Slotted models
+
+A plain `Entity` subclass gets an instance `__dict__` as usual. When
+subclassing `Entity` directly, declare `__slots__ = ()` to omit the instance
+dictionary. Annotated fields still read and write the wrapped dictionary, and
+slotted instances support weak references through `weakref.ref`.
+
+```python
+from weakref import ref
+
+from corm import Entity, Storage
+
+
+class Member(Entity):
+    __slots__ = ()
+    name: str
+
+
+member = Member({"name": "Amina"}, Storage())
+assert member.name == "Amina"
+assert not hasattr(member, "__dict__")
+assert ref(member)() is member
+```
+
 ## Input and output keys
 
 `origin` is the dictionary key a field reads and writes. It defaults to the
