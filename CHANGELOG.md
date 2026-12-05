@@ -12,6 +12,11 @@ All notable changes to corm are documented here. The format follows
   each object once by identity, in unspecified order. Later additions leave
   the list's membership unchanged, and edits to the listed objects remain visible.
 
+### Changed
+
+- The base `Entity` uses slots. Direct subclasses can declare `__slots__ = ()`
+  to omit the instance `__dict__` while retaining support for weak references.
+
 ## 0.1.0
 
 The library API and behavior from 0.0.7 carry forward into 0.1.0. The
