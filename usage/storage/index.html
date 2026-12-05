@@ -1032,11 +1032,13 @@ when <code>id</code> meets those requirements.</p>
 <p>Use <code>get_entities()</code> to take a snapshot of the indexed entities:</p>
 <div class="highlight"><pre><span></span><code><span class="n">users</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">get_entities</span><span class="p">(</span><span class="n">User</span><span class="p">)</span>
 </code></pre></div>
-<p>Each call returns a new list of indexed <code>User</code> instances, including subclass
-instances. Each object appears once by identity, and order is unspecified.
+<p>Each call returns a new list of <code>User</code> instances from the primary-key index,
+including subclass instances. The same object appears only once even if it
+has multiple index entries, and order is unspecified.
 Adding an entity to the store after the call leaves the list's membership
 unchanged. The list holds references to the original objects, so changes to
 those objects are visible through the list.</p>
+<p>The <a href="../../examples/query_collection.py">runnable example</a> shows both effects.</p>
 <h2 id="finding-the-first-matching-entity">Finding the first matching entity</h2>
 <p>Choose the collection to search. A Python generator can filter a document's
 nested users, including users without primary keys. <code>next(..., None)</code> returns

@@ -1128,10 +1128,10 @@
 <h2 id="unreleased">Unreleased</h2>
 <h3 id="added">Added</h3>
 <ul>
-<li>Add <code>Storage.get_entities()</code> to return a new list of indexed entities by
-  type, including subclasses, with duplicates removed by identity and no
-  guaranteed order. Later additions leave the list's membership unchanged,
-  and edits to the listed objects remain visible.</li>
+<li>Add <code>Storage.get_entities()</code> to return a new list of entities of the requested
+  type from the primary-key index, including subclasses. The list contains
+  each object once by identity, in unspecified order. Later additions leave
+  the list's membership unchanged, and edits to the listed objects remain visible.</li>
 </ul>
 <h2 id="010">0.1.0</h2>
 <p>The library API and behavior from 0.0.7 carry forward into 0.1.0. The
