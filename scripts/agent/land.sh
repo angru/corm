@@ -7,10 +7,14 @@ set -eu
 SHA="$1"; TITLE="${2:-Agent task}"
 [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "checkout moved after review" >&2; exit 1; }
 scripts/agent/checks.sh >&2
+# GitHub sometimes fails a request transiently. Every step below is safe to repeat.
+retry() { n=0; until "$@"; do n=$((n+1)); [ "$n" -lt 4 ] || return 1; echo "retrying: $1" >&2; sleep $((n*15)); done; }
 BRANCH="agent/$(printf '%s' "$SHA" | cut -c1-12)"
-git push -q origin "$SHA:refs/heads/$BRANCH"
+retry git push -q origin "$SHA:refs/heads/$BRANCH"
 BODY=$(printf '%s\n\n%s\n' "Plan task: implemented and independently reviewed by agents in a Worker Board run, then approved by the owner." "Opened by Worker Board \`task-run\`.")
-URL=$(gh pr view "$BRANCH" --json url --jq .url 2>/dev/null || gh pr create --base master --head "$BRANCH" --title "$TITLE" --body "$BODY")
-gh pr merge "$URL" --match-head-commit "$SHA" --squash --delete-branch >&2
-git fetch -q origin master
+pr_url() { gh pr view "$BRANCH" --json url --jq .url 2>/dev/null || gh pr create --base master --head "$BRANCH" --title "$TITLE" --body "$BODY"; }
+URL=$(retry pr_url)
+merge_pr() { gh pr merge "$URL" --match-head-commit "$SHA" --squash --delete-branch >&2 || [ "$(gh pr view "$URL" --json state --jq .state)" = MERGED ]; }
+retry merge_pr
+retry git fetch -q origin master
 printf '{"merged": "%s"}\n' "$URL"
