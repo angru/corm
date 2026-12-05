@@ -1075,6 +1075,17 @@ another user in the same store leaves the document's list unchanged.</p>
 <span class="n">member</span> <span class="o">=</span> <span class="n">Member</span><span class="p">({</span><span class="s2">"id"</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Amina"</span><span class="p">},</span> <span class="n">store</span><span class="p">)</span>
 <span class="k">assert</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">Member</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="mi">7</span><span class="p">)</span> <span class="ow">is</span> <span class="n">member</span>
 <span class="k">assert</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">Member</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+
+<span class="n">snapshot</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">get_entities</span><span class="p">(</span><span class="n">User</span><span class="p">)</span>
+<span class="n">second_member</span> <span class="o">=</span> <span class="n">Member</span><span class="p">({</span><span class="s2">"id"</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Lee"</span><span class="p">},</span> <span class="n">store</span><span class="p">)</span>
+
+<span class="c1"># The snapshot keeps its original membership and holds the same objects.</span>
+<span class="p">(</span><span class="n">original_member</span><span class="p">,)</span> <span class="o">=</span> <span class="n">snapshot</span>
+<span class="k">assert</span> <span class="n">original_member</span> <span class="ow">is</span> <span class="n">member</span>
+<span class="k">assert</span> <span class="nb">set</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">get_entities</span><span class="p">(</span><span class="n">User</span><span class="p">))</span> <span class="o">==</span> <span class="p">{</span><span class="n">member</span><span class="p">,</span> <span class="n">second_member</span><span class="p">}</span>
+
+<span class="n">member</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="s2">"Amira"</span>
+<span class="k">assert</span> <span class="n">original_member</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"Amira"</span>
 </code></pre></div>
 <p>When the caller knows a primary key, <code>store.get(Member.id, 7)</code> goes directly
 to the identity index. An entity with two primary-key fields can be looked up
