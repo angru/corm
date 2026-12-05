@@ -87,8 +87,19 @@ The iterator scans the live index. Index-changing writes, including adding
 entities or changing primary keys, must not overlap iteration. Result order is
 unspecified, including after rekeying. For repeatable ordering, use a stable,
 unique key, for example `sorted(store.iter_entities(User), key=lambda u: u.id)`
-when `id` meets those requirements. Collect the iterator into a list when a
-snapshot is needed.
+when `id` meets those requirements.
+
+Use `get_entities()` to take a snapshot of the indexed entities:
+
+```python
+users = store.get_entities(User)
+```
+
+Each call returns a new list of indexed `User` instances, including subclass
+instances. Each object appears once by identity, and order is unspecified.
+Adding an entity to the store after the call leaves the list's membership
+unchanged. The list holds references to the original objects, so changes to
+those objects are visible through the list.
 
 ## Finding the first matching entity
 

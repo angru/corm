@@ -5,6 +5,13 @@ All notable changes to corm are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Add `Storage.get_entities()` to return a new list of indexed entities by
+  type, including subclasses, with duplicates removed by identity and no
+  guaranteed order. Later additions leave the list's membership unchanged,
+  and edits to the listed objects remain visible.
+
 ## 0.1.0
 
 The library API and behavior from 0.0.7 carry forward into 0.1.0. The
