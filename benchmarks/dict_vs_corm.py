@@ -14,11 +14,15 @@ OPERATIONS = ("Setup", "Nested tasks", "Task to assignee", "Assignee to tasks")
 
 
 class Assignee(Entity):
+    __slots__ = ()
+
     id: int = Field(pk=True)
     tasks: list["Task"] = Relationship()
 
 
 class Task(Entity):
+    __slots__ = ()
+
     points: int
     assignee: Assignee = KeyNested(
         Assignee.id, origin="assignee_id", back_populates="tasks"
@@ -26,6 +30,8 @@ class Task(Entity):
 
 
 class Project(Entity):
+    __slots__ = ()
+
     assignees: list[Assignee] = Nested()
     tasks: list[Task] = Nested()
 

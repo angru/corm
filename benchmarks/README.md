@@ -80,3 +80,12 @@ for the mutation workload. It creates 10,000 owner/target pairs, removes each
 link through the owner and restores it through the reverse field. The median
 of three samples dropped from 32,187,472 to 31,467,472 bytes (2.2%). To
 compare versions, run the same benchmark scripts on both checkouts.
+
+### Slotted entities on the current baseline
+
+On CPython 3.11.18, the median of three samples from
+`python -m benchmarks.graph_memory` dropped from 8,748,112 to 8,427,496
+retained bytes (320,616 bytes, 3.7%). Both runs used the same interpreter,
+20,000 tasks, 16 assignees and explicit `__slots__ = ()` on all three
+benchmark models. The baseline was commit `7668488` with those benchmark
+model declarations applied. Neither layout retained empty revision dictionaries.
