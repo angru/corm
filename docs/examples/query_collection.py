@@ -31,3 +31,14 @@ class Member(User):
 member = Member({"id": 7, "name": "Amina"}, store)
 assert store.get(Member.id, 7) is member
 assert store.get(Member.id, 8) is None
+
+snapshot = store.get_entities(User)
+second_member = Member({"id": 8, "name": "Lee"}, store)
+
+# The snapshot keeps its original membership and holds the same objects.
+(original_member,) = snapshot
+assert original_member is member
+assert set(store.get_entities(User)) == {member, second_member}
+
+member.name = "Amira"
+assert original_member.name == "Amira"
