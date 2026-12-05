@@ -657,6 +657,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -764,7 +775,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed" class="md-nav__link">
+  <a href="#changed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -803,7 +814,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed_1" class="md-nav__link">
+  <a href="#changed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -908,6 +919,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1015,7 +1037,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed" class="md-nav__link">
+  <a href="#changed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -1054,7 +1076,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed_1" class="md-nav__link">
+  <a href="#changed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -1133,6 +1155,11 @@
   each object once by identity, in unspecified order. Later additions leave
   the list's membership unchanged, and edits to the listed objects remain visible.</li>
 </ul>
+<h3 id="changed">Changed</h3>
+<ul>
+<li>The base <code>Entity</code> uses slots. Direct subclasses can declare <code>__slots__ = ()</code>
+  to omit the instance <code>__dict__</code> while retaining support for weak references.</li>
+</ul>
 <h2 id="010">0.1.0</h2>
 <p>The library API and behavior from 0.0.7 carry forward into 0.1.0. The
 release audit verified the following public contracts:</p>
@@ -1170,7 +1197,7 @@ release audit verified the following public contracts:</p>
 <li>Add runnable recipes for request-scoped storage, copying and renumbering a
   document, and transforming input and output with FastAPI or cattrs.</li>
 </ul>
-<h3 id="changed">Changed</h3>
+<h3 id="changed_1">Changed</h3>
 <ul>
 <li>Allocate paired-list revision counters on the first edit. On CPython 3.14.5,
   retained Python allocations fell by 13.9% in the read benchmark and 2.2% in
@@ -1193,7 +1220,7 @@ release audit verified the following public contracts:</p>
   traversal. (<a href="https://github.com/angru/corm/pull/35">#35</a>,
   <a href="https://github.com/angru/corm/pull/36">#36</a>)</li>
 </ul>
-<h3 id="changed_1">Changed</h3>
+<h3 id="changed_2">Changed</h3>
 <ul>
 <li>Require Python 3.11 or newer and test on Python 3.11 through 3.15. Use uv,
   Ruff, and pre-commit for development.
