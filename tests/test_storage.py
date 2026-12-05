@@ -420,3 +420,25 @@ def test_get_entities_returns_identity_unique_snapshot_including_subclasses():
     Member({"id": 2, "alias": 20}, storage)
     assert snapshot == [member]
     assert len(storage.get_entities(Person)) == 2
+
+
+def test_get_entities_snapshots_reflect_primary_key_change():
+    class Member(Entity):
+        id: int = Field(pk=True)
+        alias: int = Field(pk=True)
+
+    storage = Storage()
+    member = Member({"id": 1, "alias": 10}, storage)
+    before = storage.get_entities(Member)
+
+    member.id = 2
+    after = storage.get_entities(Member)
+
+    assert storage.get(Member.id, 1) is None
+    assert storage.get(Member.id, 2) is member
+    (before_member,) = before
+    (after_member,) = after
+    assert before_member is member
+    assert after_member is member
+    assert before_member.id == 2
+    assert after_member.id == 2
