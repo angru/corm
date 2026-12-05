@@ -25,3 +25,5 @@ def check_types(user: User, storage: Storage) -> None:
     assert_type(storage.get(User.id, user.id), Entity | None)
     assert_type(storage.iter_entities(User), Iterator[User])
     assert_type(next(storage.iter_entities(Address)), Address)
+    assert_type(storage.get_entities(User), list[User])
+    assert_type(storage.get_entities(Address), list[Address])
