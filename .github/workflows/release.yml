@@ -30,6 +30,27 @@ jobs:
         run: uv run --locked --group test pytest
       - name: Build distributions
         run: uv build --out-dir release/dist
+      - name: Verify source distribution contents
+        run: |
+          uv run --no-project python - release/dist/*.tar.gz <<'PY'
+          import sys
+          import tarfile
+          from pathlib import PurePosixPath
+
+          required = {"uv.lock", "CHANGELOG.md", "tests/test_storage.py", "docs/examples/project.py"}
+          for archive_path in sys.argv[1:]:
+              with tarfile.open(archive_path, "r:gz") as archive:
+                  members = [(PurePosixPath(member.name).parts, member) for member in archive]
+
+              roots = {parts[0] for parts, _ in members if parts}
+              if len(roots) != 1:
+                  sys.exit(f"{archive_path}: expected a single archive root directory")
+
+              files = {"/".join(parts[1:]) for parts, member in members if member.isfile()}
+              missing = sorted(required - files)
+              if missing:
+                  sys.exit(f"{archive_path}: missing required files: {', '.join(missing)}")
+          PY
       - name: Verify installed wheel
         run: |
           smoke_dir="$(mktemp -d "${TMPDIR:-/tmp}/corm-wheel.XXXXXX")"
