@@ -4,6 +4,7 @@ on:
   push:
     branches: [master]
     paths:
+      - '.github/workflows/docs-deploy.yml'
       - 'docs/**'
       - 'mkdocs.yml'
       - 'README.md'
