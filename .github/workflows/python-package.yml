@@ -52,6 +52,9 @@ jobs:
       - name: Test the FastAPI recipe
         if: matrix.python-version == '3.14'
         run: uv run --locked --group fastapi-example --group test pytest docs/recipes/test_fastapi_app.py
+      - name: Test the cattrs recipe
+        if: matrix.python-version == '3.14'
+        run: uv run --locked --with cattrs==26.2.1 python -m docs.recipes.cattrs_transforms
       - name: Upload coverage to Codecov
         if: matrix.python-version == '3.15'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
