@@ -51,7 +51,7 @@ jobs:
               if missing:
                   sys.exit(f"{archive_path}: missing required files: {', '.join(missing)}")
           PY
-      - name: Build and verify wheel from source distribution
+      - name: Verify release wheel and wheel built from source distribution
         run: |
           smoke_dir="$(mktemp -d "${TMPDIR:-/tmp}/corm-wheel.XXXXXX")"
           trap 'rm -rf "$smoke_dir"' EXIT
@@ -60,11 +60,14 @@ jobs:
           tar -xzf release/dist/*.tar.gz -C "$smoke_dir/source"
           uv build --wheel --out-dir "$smoke_dir/dist" "$smoke_dir"/source/*
 
-          uv venv "$smoke_dir/venv"
-          uv pip install --python "$smoke_dir/venv/bin/python" --no-index "$smoke_dir"/dist/*.whl
+          verify_wheel() (
+            venv="$1"
+            shift
+            uv venv "$venv"
+            uv pip install --python "$venv/bin/python" --no-index "$@"
 
-          cd "$RUNNER_TEMP"
-          "$smoke_dir/venv/bin/python" -I - <<'PY'
+            cd "$RUNNER_TEMP"
+            "$venv/bin/python" -I - <<'PY'
           from importlib.resources import files
 
           from corm import Entity, Field, Storage
@@ -79,6 +82,10 @@ jobs:
           (found,) = storage.get_entities(Item)
           assert found is item
           PY
+          )
+
+          verify_wheel "$smoke_dir/release-venv" release/dist/*.whl
+          verify_wheel "$smoke_dir/source-venv" "$smoke_dir"/dist/*.whl
       - name: Upload distributions and release notes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
