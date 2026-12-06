@@ -8,6 +8,8 @@ on:
       - 'mkdocs.yml'
       - 'README.md'
       - 'CHANGELOG.md'
+      - 'pyproject.toml'
+      - 'uv.lock'
 
 permissions:
   contents: write
