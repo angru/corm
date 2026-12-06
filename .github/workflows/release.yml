@@ -51,13 +51,17 @@ jobs:
               if missing:
                   sys.exit(f"{archive_path}: missing required files: {', '.join(missing)}")
           PY
-      - name: Verify installed wheel
+      - name: Build and verify wheel from source distribution
         run: |
           smoke_dir="$(mktemp -d "${TMPDIR:-/tmp}/corm-wheel.XXXXXX")"
           trap 'rm -rf "$smoke_dir"' EXIT
 
+          mkdir "$smoke_dir/source"
+          tar -xzf release/dist/*.tar.gz -C "$smoke_dir/source"
+          uv build --wheel --out-dir "$smoke_dir/dist" "$smoke_dir"/source/*
+
           uv venv "$smoke_dir/venv"
-          uv pip install --python "$smoke_dir/venv/bin/python" --no-index release/dist/*.whl
+          uv pip install --python "$smoke_dir/venv/bin/python" --no-index "$smoke_dir"/dist/*.whl
 
           cd "$RUNNER_TEMP"
           "$smoke_dir/venv/bin/python" -I - <<'PY'
