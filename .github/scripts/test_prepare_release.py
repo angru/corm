@@ -21,6 +21,24 @@ def test_extracts_only_matching_changelog_section(release_checkout):
     assert release_notes("v0.0.4") == "### Fixed\n\n- A bug."
 
 
+@pytest.mark.parametrize("marker, other", [("`", "~"), ("~", "`")])
+def test_preserves_fenced_code_in_release_notes(release_checkout, marker, other):
+    notes = (
+        f"  {marker * 4}markdown\n"
+        f"{marker * 3}\n"
+        f"{other * 4}\n"
+        f"{marker * 4} still in the block\n"
+        "## example\n"
+        f"  {marker * 5} \t\n\n"
+        "More release notes."
+    )
+    (release_checkout / "CHANGELOG.md").write_text(
+        f"# Changelog\n\n## 0.0.4\n\n{notes}\n\n## 0.0.3\n\nOlder release\n"
+    )
+
+    assert release_notes("v0.0.4") == notes
+
+
 def test_rejects_a_mismatched_tag_before_reading_changelog(release_checkout):
     with pytest.raises(SystemExit, match=r"Release tag 'v0\.0\.5' must match v0\.0\.4"):
         release_notes("v0.0.5")

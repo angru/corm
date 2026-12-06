@@ -1,7 +1,29 @@
 import re
 import sys
 import tomllib
+from collections.abc import Iterator
 from pathlib import Path
+
+
+def changelog_sections(changelog: str) -> Iterator[str]:
+    fence = ""
+    start = None
+    for match in re.finditer(
+        r"^## |^ {0,3}(`{3,}|~{3,})([^\n]*)", changelog, re.MULTILINE
+    ):
+        marker, suffix = match.groups()
+        if fence:
+            if marker and marker.startswith(fence) and not suffix.strip(" \t"):
+                fence = ""
+        elif marker:
+            if marker[0] == "~" or "`" not in suffix:
+                fence = marker
+        else:
+            if start is not None:
+                yield changelog[start : match.start()]
+            start = match.end()
+    if start is not None:
+        yield changelog[start:]
 
 
 def release_notes(tag: str) -> str:
@@ -13,7 +35,7 @@ def release_notes(tag: str) -> str:
         )
 
     changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
-    for section in re.split(r"^## ", changelog, flags=re.MULTILINE)[1:]:
+    for section in changelog_sections(changelog):
         heading, _, notes = section.partition("\n")
         if heading.strip() == version and notes.strip():
             return notes.strip("\n")
