@@ -107,6 +107,9 @@ name = "attrs"
 version = "26.1.0"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/source/a/attrs/attrs-26.1.0.tar.gz" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/py3/a/attrs/attrs-26.1.0-py3-none-any.whl" },
+]
 
 [[package]]
 name = "babel"
@@ -140,6 +143,9 @@ dependencies = [
     { name = "typing-extensions", marker = "python_full_version < '3.13'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/source/c/cattrs/cattrs-26.2.1.tar.gz" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/py3/c/cattrs/cattrs-26.2.1-py3-none-any.whl" },
+]
 
 [[package]]
 name = "certifi"
