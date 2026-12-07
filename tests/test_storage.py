@@ -1,6 +1,6 @@
 import pytest
 
-from corm import Entity, Field, Relationship, RelationType, Storage
+from corm import DuplicateKeyError, Entity, Field, Relationship, RelationType, Storage
 
 
 def test_add_by_primary_key():
@@ -48,6 +48,22 @@ def test_primary_key_conflict_leaves_storage_and_data_unchanged():
     assert other.id == 5
     assert storage.get(User.id, 1) is user
     assert storage.get(User.id, 5) is other
+
+
+def test_second_primary_key_conflict_during_creation():
+    class User(Entity):
+        id: int = Field(pk=True)
+        username: str = Field(pk=True)
+
+    storage = Storage()
+    user = User({"id": 1, "username": "john"}, storage)
+
+    with pytest.raises(DuplicateKeyError):
+        User({"id": 2, "username": "john"}, storage)
+
+    assert storage.get(User.id, 2) is None
+    assert storage.get(User.id, 1) is user
+    assert storage.get(User.username, "john") is user
 
 
 def test_change_one_of_two_primary_keys():
