@@ -810,6 +810,22 @@ full export.</p>
     <span class="n">check_transforms</span><span class="p">(</span>
         <span class="k">lambda</span> <span class="n">data</span><span class="p">:</span> <span class="n">converter</span><span class="o">.</span><span class="n">structure</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">Member</span><span class="p">),</span> <span class="n">converter</span><span class="o">.</span><span class="n">unstructure</span>
     <span class="p">)</span>
+
+    <span class="n">first</span> <span class="o">=</span> <span class="n">converter</span><span class="o">.</span><span class="n">structure</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"memberId"</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s2">"profile"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Amina"</span><span class="p">,</span> <span class="s2">"internal_note"</span><span class="p">:</span> <span class="s2">"First load"</span><span class="p">}},</span>
+        <span class="n">Member</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">second</span> <span class="o">=</span> <span class="n">converter</span><span class="o">.</span><span class="n">structure</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"memberId"</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s2">"profile"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Sam"</span><span class="p">,</span> <span class="s2">"internal_note"</span><span class="p">:</span> <span class="s2">"Second load"</span><span class="p">}},</span>
+        <span class="n">Member</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="k">assert</span> <span class="n">first</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">second</span>
+    <span class="k">assert</span> <span class="n">first</span><span class="o">.</span><span class="n">storage</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">second</span><span class="o">.</span><span class="n">storage</span>
+    <span class="k">assert</span> <span class="n">first</span><span class="o">.</span><span class="n">storage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">Member</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="mi">7</span><span class="p">)</span> <span class="ow">is</span> <span class="n">first</span>
+    <span class="k">assert</span> <span class="n">second</span><span class="o">.</span><span class="n">storage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">Member</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="mi">7</span><span class="p">)</span> <span class="ow">is</span> <span class="n">second</span>
+    <span class="k">assert</span> <span class="n">converter</span><span class="o">.</span><span class="n">unstructure</span><span class="p">(</span><span class="n">first</span><span class="p">)</span> <span class="o">==</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s2">"profile"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Amina"</span><span class="p">}}</span>
+    <span class="k">assert</span> <span class="n">converter</span><span class="o">.</span><span class="n">unstructure</span><span class="p">(</span><span class="n">second</span><span class="p">)</span> <span class="o">==</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s2">"profile"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Sam"</span><span class="p">}}</span>
 </code></pre></div>
 <p>Run the same assertions on Python 3.14 with the locked dependencies from the
 <code>cattrs-example</code> group:</p>
