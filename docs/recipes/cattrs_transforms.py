@@ -16,3 +16,19 @@ if __name__ == "__main__":
     check_transforms(
         lambda data: converter.structure(data, Member), converter.unstructure
     )
+
+    first = converter.structure(
+        {"memberId": 7, "profile": {"name": "Amina", "internal_note": "First load"}},
+        Member,
+    )
+    second = converter.structure(
+        {"memberId": 7, "profile": {"name": "Sam", "internal_note": "Second load"}},
+        Member,
+    )
+
+    assert first is not second
+    assert first.storage is not second.storage
+    assert first.storage.get(Member.id, 7) is first
+    assert second.storage.get(Member.id, 7) is second
+    assert converter.unstructure(first) == {"id": 7, "profile": {"name": "Amina"}}
+    assert converter.unstructure(second) == {"id": 7, "profile": {"name": "Sam"}}
