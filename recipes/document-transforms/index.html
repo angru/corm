@@ -811,8 +811,10 @@ full export.</p>
         <span class="k">lambda</span> <span class="n">data</span><span class="p">:</span> <span class="n">converter</span><span class="o">.</span><span class="n">structure</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">Member</span><span class="p">),</span> <span class="n">converter</span><span class="o">.</span><span class="n">unstructure</span>
     <span class="p">)</span>
 </code></pre></div>
-<p>Run the same assertions through cattrs with
-<code>uv run --locked --with cattrs==26.2.1 python -m docs.recipes.cattrs_transforms</code>.</p>
+<p>Run the same assertions on Python 3.14 with the locked dependencies from the
+<code>cattrs-example</code> group:</p>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>--locked<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.14<span class="w"> </span>--group<span class="w"> </span>cattrs-example<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>docs.recipes.cattrs_transforms
+</code></pre></div>
 
 
 
