@@ -42,12 +42,7 @@ def test_preserves_fenced_code_in_release_notes(release_checkout, marker, other)
 
 def test_preserves_html_comments_in_release_notes(release_checkout):
     notes = (
-        "<!-- A comment -->\n"
-        "  <!--\n"
-        "## example\n"
-        "```\n"
-        "  -->\n\n"
-        "  More release notes."
+        "<!-- A comment -->\n  <!--\n## example\n```\n  -->\n\n  More release notes."
     )
     (release_checkout / "CHANGELOG.md").write_text(
         f"# Changelog\n\n## 0.0.4\n\n{notes}\n\n## 0.0.3\n\nOlder release\n"

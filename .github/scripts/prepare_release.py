@@ -29,10 +29,7 @@ def changelog_sections(changelog: str) -> Iterator[str]:
                     yield changelog[start : line.start()]
                 start = line.start() + len("## ")
         for delimiter in re.findall(r"<!--|-->", content):
-            if in_comment:
-                in_comment = delimiter != "-->"
-            else:
-                in_comment = delimiter == "<!--"
+            in_comment = delimiter != "-->" if in_comment else delimiter == "<!--"
     if start is not None:
         yield changelog[start:]
 
