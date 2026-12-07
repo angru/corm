@@ -7,21 +7,32 @@ from pathlib import Path
 
 def changelog_sections(changelog: str) -> Iterator[str]:
     fence = ""
+    in_comment = False
     start = None
-    for match in re.finditer(
-        r"^## |^ {0,3}(`{3,}|~{3,})([^\n]*)", changelog, re.MULTILINE
-    ):
-        marker, suffix = match.groups()
-        if fence:
-            if marker and marker.startswith(fence) and not suffix.strip(" \t"):
-                fence = ""
-        elif marker:
-            if marker[0] == "~" or "`" not in suffix:
-                fence = marker
-        else:
-            if start is not None:
-                yield changelog[start : match.start()]
-            start = match.end()
+    for line in re.finditer(r"^[^\n]+", changelog, re.MULTILINE):
+        content = line.group()
+        if not in_comment:
+            fence_match = re.match(r" {0,3}(`{3,}|~{3,})(.*)", content)
+            if fence:
+                if fence_match:
+                    marker, suffix = fence_match.groups()
+                    if marker.startswith(fence) and not suffix.strip(" \t"):
+                        fence = ""
+                continue
+            if fence_match:
+                marker, suffix = fence_match.groups()
+                if marker[0] == "~" or "`" not in suffix:
+                    fence = marker
+                    continue
+            if content.startswith("## "):
+                if start is not None:
+                    yield changelog[start : line.start()]
+                start = line.start() + len("## ")
+        for delimiter in re.findall(r"<!--|-->", content):
+            if in_comment:
+                in_comment = delimiter != "-->"
+            else:
+                in_comment = delimiter == "<!--"
     if start is not None:
         yield changelog[start:]
 
