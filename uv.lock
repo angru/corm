@@ -103,6 +103,12 @@ wheels = [
 ]
 
 [[package]]
+name = "attrs"
+version = "26.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/source/a/attrs/attrs-26.1.0.tar.gz" }
+
+[[package]]
 name = "babel"
 version = "2.18.0"
 source = { registry = "https://pypi.org/simple" }
@@ -124,6 +130,16 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/43/2a/017b27795de641b549d6d7eec6e5755d8151568c2d728e2cc27e199347af/backrefs-8.2-py314-none-any.whl", hash = "sha256:4374f7a590d0cadf646a5bbdd71c2eebc1a093564d3c0b105aa8958fc1a46413", size = 411524, upload-time = "2026-11-03T14:25:54.81Z" },
     { url = "https://files.pythonhosted.org/packages/62/b9/dcfb422e33138ca8b2af8c54f8fc4d507e6dd466a2cf8d771d08d7dcf1fb/backrefs-8.2-py315-none-any.whl", hash = "sha256:50362d9133634aff2c5225f43e6786ad056d47259cdb2d625126cb7c73ef7a45", size = 417004, upload-time = "2026-11-03T14:25:56.268Z" },
 ]
+
+[[package]]
+name = "cattrs"
+version = "26.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "attrs" },
+    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/source/c/cattrs/cattrs-26.2.1.tar.gz" }
 
 [[package]]
 name = "certifi"
@@ -315,6 +331,9 @@ source = { editable = "." }
 default-groups = ["lint", "test"]
 
 [package.dev-dependencies]
+cattrs-example = [
+    { name = "cattrs" },
+]
 docs = [
     { name = "mkdocs" },
     { name = "mkdocs-material" },
@@ -338,6 +357,9 @@ test = [
 [package.metadata]
 
 [package.metadata.requires-dev]
+cattrs-example = [
+    { name = "cattrs", specifier = "==26.2.1" },
+]
 docs = [
     { name = "mkdocs", specifier = ">=1.6.1" },
     { name = "mkdocs-material", specifier = ">=9.8.1" },

@@ -41,6 +41,7 @@ packages = ["corm"]
 corm = ["py.typed"]
 
 [dependency-groups]
+cattrs-example = ["cattrs==26.2.1"]
 fastapi-example = [
     "fastapi>=0.115,<1",
     "httpx>=0.28,<1",

@@ -30,4 +30,4 @@ full export.
 ```
 
 Run the same assertions through cattrs with
-`uv run --locked --with cattrs==26.2.1 python -m docs.recipes.cattrs_transforms`.
+`uv run --locked --group cattrs-example python -m docs.recipes.cattrs_transforms`.
