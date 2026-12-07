@@ -29,5 +29,9 @@ full export.
 --8<-- "docs/recipes/cattrs_transforms.py"
 ```
 
-Run the same assertions through cattrs with
-`uv run --locked --with cattrs==26.2.1 python -m docs.recipes.cattrs_transforms`.
+Run the same assertions on Python 3.14 with the locked dependencies from the
+`cattrs-example` group:
+
+```sh
+uv run --locked --python 3.14 --group cattrs-example python -m docs.recipes.cattrs_transforms
+```
