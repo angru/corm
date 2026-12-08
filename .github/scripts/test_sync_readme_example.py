@@ -1,3 +1,5 @@
+import io
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -103,4 +105,34 @@ def test_sync_updates_only_example_block(example_checkout, newline):
     result = run_sync(example_checkout, "--check")
 
     assert result.returncode == 0, result.stderr
+    assert readme.read_bytes() == expected
+
+
+def test_sync_normalizes_windows_text_output(example_checkout, monkeypatch):
+    readme = example_checkout / README
+    before = b"# Example\n\n" + START.replace(b"\n", b"\r\n")
+    after = END.replace(b"\n", b"\r\n") + b"\nMore text\n"
+    readme.write_bytes(before + b"Stale example\r\n" + after)
+
+    buffer = io.BytesIO()
+    with io.TextIOWrapper(buffer, encoding="utf-8", newline="\r\n") as stream:
+        stream.write('print("Updated example")\nprint("Second line")\n')
+        stream.flush()
+        windows_source = buffer.getvalue()
+    (example_checkout / EXAMPLE).write_bytes(windows_source)
+
+    # Emulate a text source that retains Windows line endings.
+    monkeypatch.setattr(
+        Path, "read_text", lambda self, **kwargs: self.read_bytes().decode("utf-8")
+    )
+    script = example_checkout / SCRIPT
+    monkeypatch.setattr(sys, "argv", [str(script)])
+    runpy.run_path(str(script), run_name="__main__")
+
+    expected = before + b"\r\n```python\r\n" + windows_source + b"```\r\n\r\n" + after
+    assert b"\r\r\n" not in readme.read_bytes()
+    assert readme.read_bytes() == expected
+
+    monkeypatch.setattr(sys, "argv", [str(script), "--check"])
+    runpy.run_path(str(script), run_name="__main__")
     assert readme.read_bytes() == expected

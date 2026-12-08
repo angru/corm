@@ -21,7 +21,8 @@ def main() -> None:
     if len(starts) != 1 or len(ends) != 1 or starts[0].end() > ends[0].start():
         raise SystemExit("README.md must have one pair of project example markers.")
 
-    code = example.read_text(encoding="utf-8").rstrip("\n")
+    code = example.read_bytes().decode("utf-8")
+    code = code.replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
     start, end = starts[0], ends[0]
     block = f"\n```python\n{code}\n```\n\n".encode()
     if start.group().endswith(b"\r\n"):
