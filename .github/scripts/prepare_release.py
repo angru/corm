@@ -20,12 +20,14 @@ def changelog_sections(changelog: str) -> Iterator[tuple[str, bool]]:
                     marker, suffix = fence_match.groups()
                     if marker.startswith(fence) and not suffix.strip(" \t"):
                         fence = ""
+                        continue
+                if content.strip():
+                    has_notes = True
                 continue
             if fence_match:
                 marker, suffix = fence_match.groups()
                 if marker[0] == "~" or "`" not in suffix:
                     fence = marker
-                    has_notes = True
                     continue
             if content.startswith("## "):
                 if start is not None:
