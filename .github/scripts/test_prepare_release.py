@@ -63,6 +63,17 @@ def test_rejects_a_mismatched_tag_before_reading_changelog(release_checkout):
         release_notes("v0.0.5")
 
 
+@pytest.mark.parametrize("fence", ["```", "~~~"])
+@pytest.mark.parametrize("body", ["", "  \n\t \n"])
+def test_rejects_fenced_code_without_text(release_checkout, fence, body):
+    (release_checkout / "CHANGELOG.md").write_text(
+        f"## 0.0.4\n\n  {fence}python\n{body}  {fence}\n"
+    )
+
+    with pytest.raises(SystemExit, match=r"nonempty '## 0\.0\.4' section"):
+        release_notes("v0.0.4")
+
+
 @pytest.mark.parametrize(
     "heading",
     [
