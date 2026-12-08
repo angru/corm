@@ -63,11 +63,22 @@ def test_preserves_html_comments_in_release_notes(release_checkout):
     assert release_notes("v0.0.4") == notes
 
 
-@pytest.mark.parametrize("example", ["`<!--`", "`` `<!--` ``"])
+@pytest.mark.parametrize(
+    "example", ["`<!--`", "`` `<!--` ``", "``first line\n<!--\nlast line``"]
+)
 def test_preserves_inline_code_in_release_notes(release_checkout, example):
     notes = f"<!-- A comment -->\n\n- Example: {example}  "
     (release_checkout / "CHANGELOG.md").write_text(
         f"## 0.0.4\n\n{notes}\n\n## 0.0.3\n\nOlder release\n"
+    )
+
+    assert release_notes("v0.0.4") == notes
+
+
+def test_unmatched_backtick_does_not_hide_html_comment(release_checkout):
+    notes = "- Unmatched `\n<!--\n## Hidden heading\n-->\n- More notes"
+    (release_checkout / "CHANGELOG.md").write_text(
+        f"## 0.0.4\n\n{notes}\n## 0.0.3\n\n- A ` in the old release\n"
     )
 
     assert release_notes("v0.0.4") == notes
