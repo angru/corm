@@ -3,7 +3,7 @@
 # {"passed": bool, "tail": "<last lines>"}; failures go back through the review loop.
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
 mkdir -p .cache; OUT=.cache/checks.log
-run() { uv run --frozen ruff check . && uv run --frozen mypy corm && uv run --frozen pytest -q; }
+run() { uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen mypy corm && uv run --frozen pytest -q; }
 if run >"$OUT" 2>&1; then
   printf '{"passed": true, "tail": ""}\n'
 else
