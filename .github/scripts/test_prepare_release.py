@@ -25,6 +25,14 @@ def test_extracts_only_matching_changelog_section(release_checkout, subheading, 
     assert release_notes("v0.0.4") == f"{subheading}\n\n- A bug."
 
 
+@pytest.mark.parametrize("closing", [" ##", "\t### \t"])
+def test_accepts_closing_hashes_in_release_heading(release_checkout, closing):
+    notes = "  - Keep ## here.  \n\n### Fixed ###\n\n- A bug."
+    (release_checkout / "CHANGELOG.md").write_text(f"## 0.0.4{closing}\n\n{notes}\n")
+
+    assert release_notes("v0.0.4") == notes
+
+
 @pytest.mark.parametrize("marker, other", [("`", "~"), ("~", "`")])
 def test_preserves_fenced_code_in_release_notes(release_checkout, marker, other):
     notes = (
@@ -83,6 +91,7 @@ def test_rejects_fenced_code_without_text(release_checkout, fence, body):
     "heading",
     [
         "## 0.0.40\n\nDifferent release",
+        "## 0.0.4##\n\nRelease notes",
         "## 0.0.4\n\n",
         "## 0.0.4\n\n   ## 0.0.3\n\nOlder release",
         "## 0.0.4\n\n# Heading",
