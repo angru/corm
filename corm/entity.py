@@ -166,10 +166,13 @@ class Entity(metaclass=EntityMeta):
             ):
                 data.pop(t.cast(str, field.origin), None)
 
+        for field in self.__fields__.values():
+            if field.mode & constants.AccessMode.DUMP:
+                data.pop(t.cast(str, field.origin), None)
+
         for name, field in self.__fields__.items():
             if field.mode & constants.AccessMode.DUMP:
                 value = getattr(self, name)
-                data.pop(t.cast(str, field.origin), None)
 
                 if strip_none and value is None:
                     continue
