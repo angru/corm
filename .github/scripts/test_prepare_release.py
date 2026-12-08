@@ -9,16 +9,17 @@ def release_checkout(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_extracts_only_matching_changelog_section(release_checkout):
+@pytest.mark.parametrize("subheading", ["### Fixed", "   ######\tFixed ###"])
+def test_extracts_only_matching_changelog_section(release_checkout, subheading):
     (release_checkout / "CHANGELOG.md").write_text(
         "# Changelog\n\n"
         "## Unreleased\n\nFuture changes\n\n"
         "## 0.0.40\n\nDifferent release\n\n"
-        "## 0.0.4\n\n### Fixed\n\n- A bug.\n\n"
+        f"## 0.0.4\n\n{subheading}\n\n- A bug.\n\n"
         "## 0.0.3\n\nOlder release\n"
     )
 
-    assert release_notes("v0.0.4") == "### Fixed\n\n- A bug."
+    assert release_notes("v0.0.4") == f"{subheading}\n\n- A bug."
 
 
 @pytest.mark.parametrize("marker, other", [("`", "~"), ("~", "`")])
@@ -51,8 +52,9 @@ def test_preserves_html_comments_in_release_notes(release_checkout):
     assert release_notes("v0.0.4") == notes
 
 
-def test_accepts_a_comment_marker_inside_a_fenced_block(release_checkout):
-    notes = "  ```html\n  <!--\n  ```"
+@pytest.mark.parametrize("body", ["<!--", "### Example"])
+def test_accepts_text_inside_a_fenced_block(release_checkout, body):
+    notes = f"  ```markdown\n  {body}\n  ```"
     (release_checkout / "CHANGELOG.md").write_text(f"## 0.0.4\n\n{notes}\n")
 
     assert release_notes("v0.0.4") == notes
@@ -80,6 +82,7 @@ def test_rejects_fenced_code_without_text(release_checkout, fence, body):
         "## 0.0.40\n\nDifferent release",
         "## 0.0.4\n\n",
         "## 0.0.4\n\n  <!--\n## Hidden heading\n  -->",
+        "## 0.0.4\n\n### Fixed\n #### Added\n  ##### Changed\n   ######\tRemoved",
     ],
 )
 def test_requires_nonempty_notes_for_the_version(release_checkout, heading):

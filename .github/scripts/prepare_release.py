@@ -35,6 +35,8 @@ def changelog_sections(changelog: str) -> Iterator[tuple[str, bool]]:
                 start = line.start() + len("## ")
                 has_notes = False
                 is_heading = True
+            elif re.match(r" {0,3}#{3,6}(?:[ \t]|$)", content):
+                is_heading = True
         for part in re.split(r"(<!--|-->)", content):
             if in_comment:
                 in_comment = part != "-->"
