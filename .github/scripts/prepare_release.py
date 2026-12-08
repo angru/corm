@@ -5,12 +5,14 @@ from collections.abc import Iterator
 from pathlib import Path
 
 
-def changelog_sections(changelog: str) -> Iterator[str]:
+def changelog_sections(changelog: str) -> Iterator[tuple[str, bool]]:
     fence = ""
     in_comment = False
     start = None
+    has_notes = False
     for line in re.finditer(r"^[^\n]+", changelog, re.MULTILINE):
         content = line.group()
+        is_heading = False
         if not in_comment:
             fence_match = re.match(r" {0,3}(`{3,}|~{3,})(.*)", content)
             if fence:
@@ -23,15 +25,23 @@ def changelog_sections(changelog: str) -> Iterator[str]:
                 marker, suffix = fence_match.groups()
                 if marker[0] == "~" or "`" not in suffix:
                     fence = marker
+                    has_notes = True
                     continue
             if content.startswith("## "):
                 if start is not None:
-                    yield changelog[start : line.start()]
+                    yield changelog[start : line.start()], has_notes
                 start = line.start() + len("## ")
-        for delimiter in re.findall(r"<!--|-->", content):
-            in_comment = delimiter != "-->" if in_comment else delimiter == "<!--"
+                has_notes = False
+                is_heading = True
+        for part in re.split(r"(<!--|-->)", content):
+            if in_comment:
+                in_comment = part != "-->"
+            elif part == "<!--":
+                in_comment = True
+            elif not is_heading and part.strip():
+                has_notes = True
     if start is not None:
-        yield changelog[start:]
+        yield changelog[start:], has_notes
 
 
 def release_notes(tag: str) -> str:
@@ -43,9 +53,9 @@ def release_notes(tag: str) -> str:
         )
 
     changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
-    for section in changelog_sections(changelog):
+    for section, has_notes in changelog_sections(changelog):
         heading, _, notes = section.partition("\n")
-        if heading.strip() == version and notes.strip():
+        if heading.strip() == version and has_notes:
             return notes.strip("\n")
 
     raise SystemExit(f"CHANGELOG.md must have a nonempty '## {version}' section.")

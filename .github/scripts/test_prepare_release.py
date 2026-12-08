@@ -51,12 +51,26 @@ def test_preserves_html_comments_in_release_notes(release_checkout):
     assert release_notes("v0.0.4") == notes
 
 
+def test_accepts_a_comment_marker_inside_a_fenced_block(release_checkout):
+    notes = "  ```html\n  <!--\n  ```"
+    (release_checkout / "CHANGELOG.md").write_text(f"## 0.0.4\n\n{notes}\n")
+
+    assert release_notes("v0.0.4") == notes
+
+
 def test_rejects_a_mismatched_tag_before_reading_changelog(release_checkout):
     with pytest.raises(SystemExit, match=r"Release tag 'v0\.0\.5' must match v0\.0\.4"):
         release_notes("v0.0.5")
 
 
-@pytest.mark.parametrize("heading", ["## 0.0.40\n\nDifferent release", "## 0.0.4\n\n"])
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "## 0.0.40\n\nDifferent release",
+        "## 0.0.4\n\n",
+        "## 0.0.4\n\n  <!--\n## Hidden heading\n  -->",
+    ],
+)
 def test_requires_nonempty_notes_for_the_version(release_checkout, heading):
     (release_checkout / "CHANGELOG.md").write_text(f"# Changelog\n\n{heading}\n")
 
