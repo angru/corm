@@ -35,7 +35,7 @@ else:
 
 class EntityMeta(type):
     def __new__(mcs, name, bases, attrs: dict[str, t.Any]):
-        fields = {}
+        fields: dict[str, Field] = {}
 
         for base in bases:
             if issubclass(base, Entity) and base != Entity:
