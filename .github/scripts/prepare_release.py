@@ -1,5 +1,5 @@
+import argparse
 import re
-import sys
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
@@ -107,4 +107,6 @@ def release_notes(tag: str) -> str:
 
 
 if __name__ == "__main__":
-    print(release_notes(sys.argv[1]))
+    parser = argparse.ArgumentParser(description="Print notes for a release.")
+    parser.add_argument("tag", help="Release tag matching the project version (v0.0.4)")
+    print(release_notes(parser.parse_args().tag))

@@ -1,5 +1,20 @@
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from prepare_release import release_notes
+
+SCRIPT = Path(__file__).with_name("prepare_release.py").resolve()
+
+
+def run_prepare_release(*args):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
 
 @pytest.fixture
@@ -7,6 +22,42 @@ def release_checkout(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.0.4"\n')
     return tmp_path
+
+
+def test_cli_help(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = run_prepare_release("--help")
+
+    assert result.returncode == 0
+    assert "usage:" in result.stdout
+    assert "tag" in result.stdout
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        ((), "the following arguments are required: tag"),
+        (("v0.0.4", "extra"), "unrecognized arguments: extra"),
+    ],
+)
+def test_cli_rejects_wrong_number_of_arguments(args, message, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = run_prepare_release(*args)
+
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "usage:" in result.stderr
+    assert message in result.stderr
+
+
+def test_cli_prints_release_notes(release_checkout):
+    (release_checkout / "CHANGELOG.md").write_text("## 0.0.4\n\n- A bug.\n")
+    result = run_prepare_release("v0.0.4")
+
+    assert result.returncode == 0
+    assert result.stdout == "- A bug.\n"
+    assert result.stderr == ""
 
 
 @pytest.mark.parametrize(
