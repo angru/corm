@@ -52,7 +52,7 @@ jobs:
         shell: bash
         run: |
           for example in docs/examples/*.py; do
-            uv run --no-sync python "$example"
+            uv run --no-sync python "$example" || exit "$?"
           done
       - name: Test the FastAPI recipe
         if: matrix.python-version == '3.14'
