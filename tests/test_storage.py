@@ -30,6 +30,22 @@ def test_add_by_inherited_and_local_primary_keys():
     assert storage.get(Member.username, "john") is member
 
 
+def test_left_base_primary_key_takes_precedence():
+    class Left(Entity):
+        id: int = Field(pk=True)
+
+    class Right(Entity):
+        id: int = Field()
+
+    class Member(Left, Right):
+        pass
+
+    storage = Storage()
+    member = Member({"id": 1}, storage)
+
+    assert storage.get(Left.id, 1) is member
+
+
 def test_overridden_primary_key_is_not_indexed():
     class User(Entity):
         id: int = Field(pk=True)
