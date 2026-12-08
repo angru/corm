@@ -8,6 +8,7 @@ from pathlib import Path
 INLINE_TOKEN = re.compile(
     r"""
     <!--
+    | \\[\\`]  # Escaped backslash or backtick outside a code span
     | (?P<ticks>`+)(?!`)
         (?: [^\n] | \n (?!
             [ \t]*(?:\n|$)                              # blank line
@@ -15,7 +16,7 @@ INLINE_TOKEN = re.compile(
             | [ ]{0,3}(?:~{3,}|`{3,}[^`\n]*(?:\n|$)) # opening fence
         ))*?
         (?<!`)(?P=ticks)(?!`)
-    | `+ | [^`<\n]+ | <
+    | `+ | [^`<\\\n]+ | [<\\]
     """,
     re.VERBOSE,
 )
