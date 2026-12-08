@@ -1292,6 +1292,13 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
             return
 
         if self.many:
+            related_entities = t.cast("list[Entity]", value)
+            if self.back_relation:
+                related_entities = list(related_entities)
+            new_data = [
+                self.key_manager.prepare_to_set(entity) for entity in related_entities
+            ]
+
             if self.back_relation:
                 for old_related_entity in getattr(instance, self.name):
                     _apply_relation(
@@ -1302,12 +1309,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
                         relation_type=self.back_relation,
                     )
 
-            new_data = []
-
-            for related_entity in t.cast("list[Entity]", value):
-                new_data.append(self.key_manager.prepare_to_set(related_entity))
-
-                if self.back_relation:
+                for related_entity in related_entities:
                     _apply_relation(
                         self,
                         instance.storage.make_relation,

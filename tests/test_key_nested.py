@@ -237,6 +237,47 @@ def test_change_values():
     }
 
 
+def test_failed_many_assignment_preserves_back_relations():
+    class Target(Entity):
+        id: int = Field(pk=True)
+        owners: list["Owner"] = Relationship()
+
+    prepared = []
+
+    class RecordKey(KeyManager):
+        def get(self, data):
+            return data["id"]
+
+        def prepare_to_set(self, entity):
+            prepared.append(entity)
+            if entity.id == 4:
+                raise ValueError("invalid target")
+            return {"id": entity.id}
+
+    class Owner(Entity):
+        targets: list[Target] = KeyNested(
+            Target.id, many=True, back_relation=True, key_manager=RecordKey()
+        )
+
+    storage = Storage()
+    old_first, old_second, new_first, new_second = [
+        Target({"id": key}, storage) for key in range(1, 5)
+    ]
+    owner = Owner({"targets": [{"id": 1}, {"id": 2}]}, storage)
+    assert old_first.owners == [owner]
+    assert old_second.owners == [owner]
+
+    with pytest.raises(ValueError, match="invalid target"):
+        owner.targets = [new_first, new_second]
+
+    assert prepared == [new_first, new_second]
+    assert owner.dict() == {"targets": [{"id": 1}, {"id": 2}]}
+    assert old_first.owners == [owner]
+    assert old_second.owners == [owner]
+    assert new_first.owners == []
+    assert new_second.owners == []
+
+
 @pytest.mark.parametrize("required", [True, False])
 def test_old_key_reference_dangles_after_primary_key_change(required):
     class SomeEntity(Entity):
