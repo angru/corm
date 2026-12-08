@@ -60,6 +60,7 @@ def release_notes(tag: str) -> str:
     changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
     for section, has_notes in changelog_sections(changelog):
         heading, _, notes = section.partition("\n")
+        heading = re.sub(r"[ \t]+#+[ \t]*$", "", heading)
         if heading.strip() == version and has_notes:
             return notes.strip("\n")
 
