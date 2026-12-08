@@ -79,14 +79,21 @@ def test_sync_rejects_invalid_markers_without_writing(example_checkout, start, e
     assert readme.read_bytes() == damaged
 
 
-def test_sync_updates_only_example_block(example_checkout):
+@pytest.mark.parametrize(
+    "newline",
+    [pytest.param(b"\n", id="lf"), pytest.param(b"\r\n", id="crlf")],
+)
+def test_sync_updates_only_example_block(example_checkout, newline):
     readme = example_checkout / README
-    before, start, rest = readme.read_bytes().partition(START)
+    original = readme.read_bytes().replace(b"\r\n", b"\n")
+    readme.write_bytes(original.replace(b"\n", newline))
+    before, start, rest = original.partition(START)
     _, end, after = rest.partition(END)
     assert start and end
     code = b'print("Updated example")\n'
     (example_checkout / EXAMPLE).write_bytes(code)
     expected = before + start + b"\n```python\n" + code + b"```\n\n" + end + after
+    expected = expected.replace(b"\n", newline)
 
     result = run_sync(example_checkout)
 
