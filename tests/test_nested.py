@@ -250,6 +250,37 @@ def test_set_value_many_with_back_relationship():
     }
 
 
+@pytest.mark.parametrize("many", [False, True], ids=["single", "list"])
+def test_reassign_nested_with_origin_and_back_relationship(many):
+    class Address(Entity):
+        street: str
+        user: "User" = Relationship(entity_type="User")
+
+    class User(Entity):
+        address = Nested(
+            entity_type=Address, many=many, back_relation=True, origin="address_data"
+        )
+
+    storage = Storage()
+    old_data = [{"street": "first"}, {"street": "second"}]
+    new_data = [{"street": "third"}, {"street": "fourth"}]
+    user = User({"address_data": old_data if many else old_data[0]}, storage)
+    old_addresses = list(user.address) if many else [user.address]
+    new_addresses = [Address(data, storage) for data in new_data[: len(old_addresses)]]
+
+    assert all(address.user is user for address in old_addresses)
+
+    user.address = new_addresses if many else new_addresses[0]
+
+    if many:
+        assert user.address == new_addresses
+    else:
+        assert user.address is new_addresses[0]
+    assert all(address.user is None for address in old_addresses)
+    assert all(address.user is user for address in new_addresses)
+    assert user.dict() == {"address_data": new_data if many else new_data[0]}
+
+
 def test_change_back_relationship_when_many():
     class Address(Entity):
         street: str

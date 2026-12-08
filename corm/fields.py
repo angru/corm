@@ -891,7 +891,7 @@ class Nested(_EntityRelationField, _OwningRelationField):
             self._set_paired_value(instance, value)
             return
 
-        old_value = getattr(instance, t.cast(str, self.origin))
+        old_value = Field.__get__(self, instance, type(instance))
         if self.many:
             items = list(t.cast("list[Entity]", value))
             old_value.clear()
