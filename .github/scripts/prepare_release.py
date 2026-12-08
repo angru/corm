@@ -29,10 +29,11 @@ def changelog_sections(changelog: str) -> Iterator[tuple[str, bool]]:
                 if marker[0] == "~" or "`" not in suffix:
                     fence = marker
                     continue
-            if content.startswith("## "):
+            heading_match = re.match(r" {0,3}##(?:[ \t]|$)", content)
+            if heading_match:
                 if start is not None:
                     yield changelog[start : line.start()], has_notes
-                start = line.start() + len("## ")
+                start = line.start() + heading_match.end()
                 has_notes = False
                 is_heading = True
             elif re.match(r" {0,3}(?:#|#{3,6})(?:[ \t]|$)", content):
