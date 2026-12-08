@@ -9,7 +9,9 @@ def release_checkout(tmp_path, monkeypatch):
     return tmp_path
 
 
-@pytest.mark.parametrize("subheading", ["# Heading", "### Fixed", "   ######\tFixed ###"])
+@pytest.mark.parametrize(
+    "subheading", ["# Heading", "### Fixed", "   ######\tFixed ###"]
+)
 def test_extracts_only_matching_changelog_section(release_checkout, subheading):
     (release_checkout / "CHANGELOG.md").write_text(
         "# Changelog\n\n"
