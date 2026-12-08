@@ -8,6 +8,8 @@ import pytest
 SCRIPT = Path(".github/scripts/sync_readme_example.py")
 README = Path("README.md")
 EXAMPLE = Path("docs/examples/project.py")
+START = b"<!-- BEGIN PROJECT EXAMPLE -->\n"
+END = b"<!-- END PROJECT EXAMPLE -->\n"
 
 
 @pytest.fixture
@@ -53,12 +55,33 @@ def test_check_rejects_stale_example_without_writing(example_checkout):
     assert readme.read_bytes() == original
 
 
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        pytest.param(b"", END, id="missing"),
+        pytest.param(START + START, END, id="duplicated"),
+        pytest.param(END, START, id="reordered"),
+    ],
+)
+def test_sync_rejects_invalid_markers_without_writing(example_checkout, start, end):
+    readme = example_checkout / README
+    before, original_start, rest = readme.read_bytes().partition(START)
+    block, original_end, after = rest.partition(END)
+    assert original_start and original_end
+    damaged = before + start + block + end + after
+    readme.write_bytes(damaged)
+
+    result = run_sync(example_checkout)
+
+    assert result.returncode != 0
+    assert "README.md must have one pair of project example markers." in result.stderr
+    assert readme.read_bytes() == damaged
+
+
 def test_sync_updates_only_example_block(example_checkout):
     readme = example_checkout / README
-    before, start, rest = readme.read_bytes().partition(
-        b"<!-- BEGIN PROJECT EXAMPLE -->\n"
-    )
-    _, end, after = rest.partition(b"<!-- END PROJECT EXAMPLE -->\n")
+    before, start, rest = readme.read_bytes().partition(START)
+    _, end, after = rest.partition(END)
     assert start and end
     code = b'print("Updated example")\n'
     (example_checkout / EXAMPLE).write_bytes(code)
