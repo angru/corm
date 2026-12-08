@@ -75,7 +75,8 @@ class EntityMeta(type):
             and field.back_populates is not None
         )
 
-        attrs["__pk_fields__"] = [field for field in fields.values() if field.pk] or None
+        pk_fields = [field for field in fields.values() if field.pk]
+        attrs["__pk_fields__"] = pk_fields or None
 
         attrs.update(fields)
 
