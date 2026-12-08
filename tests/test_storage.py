@@ -16,6 +16,35 @@ def test_add_by_primary_key():
     assert storage.get(User.id, 1) == john
 
 
+def test_add_by_inherited_and_local_primary_keys():
+    class User(Entity):
+        id: int = Field(pk=True)
+
+    class Member(User):
+        username: str = Field(pk=True)
+
+    storage = Storage()
+    member = Member({"id": 1, "username": "john"}, storage)
+
+    assert storage.get(User.id, 1) is member
+    assert storage.get(Member.username, "john") is member
+
+
+def test_overridden_primary_key_is_not_indexed():
+    class User(Entity):
+        id: int = Field(pk=True)
+
+    class Member(User):
+        id: int = Field()
+
+    storage = Storage()
+    member = Member({"id": 1}, storage)
+
+    assert member.id == 1
+    assert storage.get(User.id, 1) is None
+    assert storage.get(Member.id, 1) is None
+
+
 def test_change_primary_key():
     class User(Entity):
         id: int = Field(pk=True)
