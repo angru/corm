@@ -37,7 +37,9 @@ def test_accepts_closing_hashes_in_release_heading(release_checkout, closing):
     "first_notes, second_notes",
     [("- A bug.\n", ""), ("", "- A bug.\n")],
 )
-def test_rejects_duplicate_release_headings(release_checkout, first_notes, second_notes):
+def test_rejects_duplicate_release_headings(
+    release_checkout, first_notes, second_notes
+):
     (release_checkout / "CHANGELOG.md").write_text(
         f"## 0.0.4\n\n{first_notes}\n## 0.0.4 ##\n\n{second_notes}"
     )
