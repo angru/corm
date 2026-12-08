@@ -90,11 +90,18 @@ def release_notes(tag: str) -> str:
         )
 
     changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+    matching_notes = None
     for section, has_notes in changelog_sections(changelog):
         heading, _, notes = section.partition("\n")
         heading = re.sub(r"[ \t]+#+[ \t]*$", "", heading)
-        if heading.strip() == version and has_notes:
-            return notes.strip("\n")
+        if heading.strip() != version:
+            continue
+        if matching_notes is not None:
+            raise SystemExit(f"CHANGELOG.md has duplicate '## {version}' sections.")
+        matching_notes = notes.strip("\n") if has_notes else ""
+
+    if matching_notes:
+        return matching_notes
 
     raise SystemExit(f"CHANGELOG.md must have a nonempty '## {version}' section.")
 
