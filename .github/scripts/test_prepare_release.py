@@ -63,6 +63,16 @@ def test_preserves_html_comments_in_release_notes(release_checkout):
     assert release_notes("v0.0.4") == notes
 
 
+@pytest.mark.parametrize("example", ["`<!--`", "`` `<!--` ``"])
+def test_preserves_inline_code_in_release_notes(release_checkout, example):
+    notes = f"<!-- A comment -->\n\n- Example: {example}  "
+    (release_checkout / "CHANGELOG.md").write_text(
+        f"## 0.0.4\n\n{notes}\n\n## 0.0.3\n\nOlder release\n"
+    )
+
+    assert release_notes("v0.0.4") == notes
+
+
 @pytest.mark.parametrize("body", ["<!--", "# Heading", "### Example"])
 def test_accepts_text_inside_a_fenced_block(release_checkout, body):
     notes = f"  ```markdown\n  {body}\n  ```"

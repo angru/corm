@@ -5,6 +5,12 @@ from collections.abc import Iterator
 from pathlib import Path
 
 
+# Match complete code spans before scanning their contents for comments.
+INLINE_TOKEN = re.compile(
+    r"<!--|(?P<ticks>`+)(?!`).*?(?<!`)(?P=ticks)(?!`)|`+|[^`<]+|<"
+)
+
+
 def changelog_sections(changelog: str) -> Iterator[tuple[str, bool]]:
     fence = ""
     in_comment = False
@@ -38,13 +44,22 @@ def changelog_sections(changelog: str) -> Iterator[tuple[str, bool]]:
                 is_heading = True
             elif re.match(r" {0,3}(?:#|#{3,6})(?:[ \t]|$)", content):
                 is_heading = True
-        for part in re.split(r"(<!--|-->)", content):
+        position = 0
+        while position < len(content):
             if in_comment:
-                in_comment = part != "-->"
-            elif part == "<!--":
-                in_comment = True
-            elif not is_heading and part.strip():
-                has_notes = True
+                end = content.find("-->", position)
+                if end == -1:
+                    break
+                in_comment = False
+                position = end + 3
+            else:
+                token = INLINE_TOKEN.match(content, position)
+                assert token is not None
+                part = token.group()
+                in_comment = part == "<!--"
+                if not in_comment and not is_heading and part.strip():
+                    has_notes = True
+                position = token.end()
     if start is not None:
         yield changelog[start:], has_notes
 
