@@ -36,7 +36,6 @@ else:
 class EntityMeta(type):
     def __new__(mcs, name, bases, attrs: dict[str, t.Any]):
         fields = {}
-        pk_fields = []
 
         for base in bases:
             if issubclass(base, Entity) and base != Entity:
@@ -54,8 +53,6 @@ class EntityMeta(type):
                             annotations.get(attr_name, ...), f"{name}.{attr_name}"
                         )
 
-                    if attr_value.pk:
-                        pk_fields.append(attr_value)
                 elif (
                     not attr_name.startswith("_")
                     and not isinstance(
@@ -78,8 +75,7 @@ class EntityMeta(type):
             and field.back_populates is not None
         )
 
-        if pk_fields:
-            attrs["__pk_fields__"] = pk_fields
+        attrs["__pk_fields__"] = [field for field in fields.values() if field.pk] or None
 
         attrs.update(fields)
 
