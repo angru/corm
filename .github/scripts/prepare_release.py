@@ -4,16 +4,35 @@ import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 
+# Code spans can cross soft line breaks, but cannot cross Markdown block boundaries.
+INLINE_TOKEN = re.compile(
+    r"""
+    <!--
+    | (?P<ticks>`+)(?!`)
+        (?: [^\n] | \n (?!
+            [ \t]*(?:\n|$)                              # blank line
+            | [ ]{0,3}\#{1,6}(?:[ \t]|\n|$)            # ATX heading
+            | [ ]{0,3}(?:~{3,}|`{3,}[^`\n]*(?:\n|$)) # opening fence
+        ))*?
+        (?<!`)(?P=ticks)(?!`)
+    | `+ | [^`<\n]+ | <
+    """,
+    re.VERBOSE,
+)
+
 
 def changelog_sections(changelog: str) -> Iterator[tuple[str, bool]]:
     fence = ""
     in_comment = False
     start = None
     has_notes = False
+    code_end = 0
     for line in re.finditer(r"^[^\n]+", changelog, re.MULTILINE):
+        if line.end() <= code_end:
+            continue
         content = line.group()
         is_heading = False
-        if not in_comment:
+        if not in_comment and line.start() >= code_end:
             fence_match = re.match(r" {0,3}(`{3,}|~{3,})(.*)", content)
             if fence:
                 if fence_match:
@@ -38,13 +57,25 @@ def changelog_sections(changelog: str) -> Iterator[tuple[str, bool]]:
                 is_heading = True
             elif re.match(r" {0,3}(?:#|#{3,6})(?:[ \t]|$)", content):
                 is_heading = True
-        for part in re.split(r"(<!--|-->)", content):
+        position = max(line.start(), code_end)
+        limit = line.end() if is_heading else len(changelog)
+        while position < line.end():
             if in_comment:
-                in_comment = part != "-->"
-            elif part == "<!--":
-                in_comment = True
-            elif not is_heading and part.strip():
-                has_notes = True
+                end = changelog.find("-->", position, line.end())
+                if end == -1:
+                    break
+                in_comment = False
+                position = end + 3
+            else:
+                token = INLINE_TOKEN.match(changelog, position, limit)
+                assert token is not None
+                part = token.group()
+                in_comment = part == "<!--"
+                if not in_comment and not is_heading and part.strip():
+                    has_notes = True
+                position = token.end()
+                if position > line.end():
+                    code_end = position
     if start is not None:
         yield changelog[start:], has_notes
 
