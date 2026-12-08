@@ -39,7 +39,8 @@ class EntityMeta(type):
 
         for base in bases:
             if issubclass(base, Entity) and base != Entity:
-                fields.update(base.__fields__)
+                for field_name, field in base.__fields__.items():
+                    fields.setdefault(field_name, field)
 
         annotations = _namespace_annotations(attrs)
 
