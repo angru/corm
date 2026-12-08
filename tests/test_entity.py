@@ -98,6 +98,18 @@ def test_origin_destination_setting():
     }
 
 
+def test_export_with_swapped_destination_keys():
+    class Data(Entity):
+        a = Field(destination="b")
+        b = Field(destination="a")
+
+    raw_data = {"a": 1, "b": 2}
+    data = Data(raw_data, Storage())
+
+    assert data.dict() == {"b": 1, "a": 2}
+    assert raw_data == {"a": 1, "b": 2}
+
+
 def test_exclude_uses_top_level_output_keys():
     class Child(Entity):
         id: int
