@@ -33,6 +33,21 @@ def test_accepts_closing_hashes_in_release_heading(release_checkout, closing):
     assert release_notes("v0.0.4") == notes
 
 
+@pytest.mark.parametrize(
+    "first_notes, second_notes",
+    [("- A bug.\n", ""), ("", "- A bug.\n")],
+)
+def test_rejects_duplicate_release_headings(
+    release_checkout, first_notes, second_notes
+):
+    (release_checkout / "CHANGELOG.md").write_text(
+        f"## 0.0.4\n\n{first_notes}\n## 0.0.4 ##\n\n{second_notes}"
+    )
+
+    with pytest.raises(SystemExit, match=r"duplicate '## 0\.0\.4' sections"):
+        release_notes("v0.0.4")
+
+
 @pytest.mark.parametrize("marker, other", [("`", "~"), ("~", "`")])
 def test_preserves_fenced_code_in_release_notes(release_checkout, marker, other):
     notes = (
