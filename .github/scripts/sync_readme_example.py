@@ -1,8 +1,9 @@
 import argparse
+import re
 from pathlib import Path
 
-START = "<!-- BEGIN PROJECT EXAMPLE -->\n"
-END = "<!-- END PROJECT EXAMPLE -->\n"
+START = re.compile(rb"^<!-- BEGIN PROJECT EXAMPLE -->(?:\r?\n|\Z)", re.MULTILINE)
+END = re.compile(rb"^<!-- END PROJECT EXAMPLE -->(?:\r?\n|\Z)", re.MULTILINE)
 
 
 def main() -> None:
@@ -13,15 +14,19 @@ def main() -> None:
     root = Path(__file__).resolve().parents[2]
     readme = root / "README.md"
     example = root / "docs/examples/project.py"
-    original = readme.read_text(encoding="utf-8")
+    original = readme.read_bytes()
 
-    before, start, rest = original.partition(START)
-    _, end, after = rest.partition(END)
-    if not start or not end or original.count(START) != 1 or original.count(END) != 1:
+    starts = list(START.finditer(original))
+    ends = list(END.finditer(original))
+    if len(starts) != 1 or len(ends) != 1 or starts[0].end() > ends[0].start():
         raise SystemExit("README.md must have one pair of project example markers.")
 
     code = example.read_text(encoding="utf-8").rstrip("\n")
-    rendered = f"{before}{start}\n```python\n{code}\n```\n\n{end}{after}"
+    start, end = starts[0], ends[0]
+    block = f"\n```python\n{code}\n```\n\n".encode()
+    if start.group().endswith(b"\r\n"):
+        block = block.replace(b"\n", b"\r\n")
+    rendered = original[: start.end()] + block + original[end.start() :]
     if rendered == original:
         return
     if args.check:
@@ -29,7 +34,7 @@ def main() -> None:
             "README.md example is out of sync. Run "
             "uv run python .github/scripts/sync_readme_example.py."
         )
-    readme.write_text(rendered, encoding="utf-8")
+    readme.write_bytes(rendered)
 
 
 if __name__ == "__main__":
