@@ -84,6 +84,17 @@ def test_unmatched_backtick_does_not_hide_html_comment(release_checkout):
     assert release_notes("v0.0.4") == notes
 
 
+def test_escaped_backtick_does_not_hide_html_comment(release_checkout):
+    notes = (
+        "- Escaped \\`\n<!--\nA plain ` in the comment\n## 0.0.3\n-->\n- More notes"
+    )
+    (release_checkout / "CHANGELOG.md").write_text(
+        f"## 0.0.4\n\n{notes}\n\n## 0.0.3\n\nOlder release\n"
+    )
+
+    assert release_notes("v0.0.4") == notes
+
+
 @pytest.mark.parametrize("body", ["<!--", "# Heading", "### Example"])
 def test_accepts_text_inside_a_fenced_block(release_checkout, body):
     notes = f"  ```markdown\n  {body}\n  ```"
