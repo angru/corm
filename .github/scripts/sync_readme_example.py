@@ -23,8 +23,10 @@ def main() -> None:
 
     code = example.read_bytes().decode("utf-8")
     code = code.replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
+    longest_run = max(map(len, re.findall(r"`+", code)), default=0)
+    fence = "`" * max(3, longest_run + 1)
     start, end = starts[0], ends[0]
-    block = f"\n```python\n{code}\n```\n\n".encode()
+    block = f"\n{fence}python\n{code}\n{fence}\n\n".encode()
     if start.group().endswith(b"\r\n"):
         block = block.replace(b"\n", b"\r\n")
     rendered = original[: start.end()] + block + original[end.start() :]

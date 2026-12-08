@@ -85,16 +85,23 @@ def test_sync_rejects_invalid_markers_without_writing(example_checkout, start, e
     "newline",
     [pytest.param(b"\n", id="lf"), pytest.param(b"\r\n", id="crlf")],
 )
-def test_sync_updates_only_example_block(example_checkout, newline):
+@pytest.mark.parametrize(
+    ("code", "fence"),
+    [
+        pytest.param(b'print("Updated example")\n', b"```", id="plain"),
+        pytest.param(b'text = """\n```\n"""\n', b"````", id="backticks"),
+    ],
+)
+def test_sync_updates_only_example_block(example_checkout, newline, code, fence):
     readme = example_checkout / README
     original = readme.read_bytes().replace(b"\r\n", b"\n")
     readme.write_bytes(original.replace(b"\n", newline))
     before, start, rest = original.partition(START)
     _, end, after = rest.partition(END)
     assert start and end
-    code = b'print("Updated example")\n'
     (example_checkout / EXAMPLE).write_bytes(code)
-    expected = before + start + b"\n```python\n" + code + b"```\n\n" + end + after
+    expected = before + start + b"\n%spython\n%s%s\n\n" % (fence, code, fence)
+    expected += end + after
     expected = expected.replace(b"\n", newline)
 
     result = run_sync(example_checkout)
