@@ -61,6 +61,7 @@ def test_check_rejects_stale_example_without_writing(example_checkout):
         pytest.param(b"", END, id="missing"),
         pytest.param(START + START, END, id="duplicated"),
         pytest.param(END, START, id="reordered"),
+        pytest.param(b"Ordinary text " + START, END, id="inline-start"),
     ],
 )
 def test_sync_rejects_invalid_markers_without_writing(example_checkout, start, end):
