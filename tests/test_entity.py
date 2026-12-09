@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import pytest
 
 from corm import AccessMode, Entity, Field, Nested, Relationship, Storage
@@ -70,6 +72,18 @@ def test_base_entity():
             data={"name": "Bob"},
             storage=storage,
         )
+
+
+def test_class_var_stays_on_the_class():
+    class Member(Entity):
+        kind: ClassVar[str] = "member"
+        name: str
+
+    data = {"name": "Amina"}
+    member = Member(data, Storage())
+
+    assert Member.kind == member.kind == "member"
+    assert data == member.dict() == {"name": "Amina"}
 
 
 def test_origin_destination_setting():

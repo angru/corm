@@ -1,10 +1,85 @@
 from __future__ import annotations
 
 import typing
+from types import SimpleNamespace
+from typing import ClassVar as Shared
 
 import pytest
 
 from corm import Entity, Nested, RegistryError, Relationship, Storage, registry
+
+
+def test_postponed_class_vars_stay_on_the_class():
+    class Base(Entity):
+        group: Shared[str] = "staff"
+
+    class Member(Base):
+        kind: "typing.ClassVar[str]" = "member"  # noqa: UP037
+        group: Shared[str]
+        name: str
+
+    data = {"name": "Amina"}
+    member = Member(data, Storage())
+
+    assert Member.kind == member.kind == "member"
+    assert Member.group == member.group == "staff"
+    assert data == member.dict() == {"name": "Amina"}
+
+
+def test_postponed_class_var_with_a_local_alias():
+    from typing import ClassVar as LocalClassVar
+
+    class Member(Entity):
+        kind: "LocalClassVar[str]" = "member"  # noqa: UP037
+        name: str
+
+    data = {"name": "Amina"}
+    member = Member(data, Storage())
+
+    assert Member.kind == member.kind == "member"
+    assert data == member.dict() == {"name": "Amina"}
+
+
+def test_postponed_class_var_with_a_parameterized_alias():
+    MemberKind = typing.ClassVar[str]
+
+    class Member(Entity):
+        kind: MemberKind = "member"
+        name: str
+
+    data = {"name": "Amina"}
+    member = Member(data, Storage())
+
+    assert Member.kind == member.kind == "member"
+    assert data == member.dict() == {"name": "Amina"}
+
+
+def test_postponed_class_var_from_a_module_alias():
+    te = pytest.importorskip("typing_extensions")
+
+    class Member(Entity):
+        kind: te.ClassVar[str] = "member"
+        name: str
+
+    data = {"name": "Amina"}
+    member = Member(data, Storage())
+
+    assert Member.kind == member.kind == "member"
+    assert data == member.dict() == {"name": "Amina"}
+
+
+def test_postponed_class_var_from_a_nested_namespace():
+    aliases = SimpleNamespace(types=SimpleNamespace(MemberKind=typing.ClassVar[str]))
+
+    class Member(Entity):
+        kind: aliases.types.MemberKind = "member"
+        name: str
+
+    data = {"name": "Amina"}
+    member = Member(data, Storage())
+
+    assert Member.kind == member.kind == "member"
+    assert data == member.dict() == {"name": "Amina"}
 
 
 def test_infer_from_postponed_annotations():

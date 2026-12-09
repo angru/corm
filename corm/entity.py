@@ -1,6 +1,9 @@
+import ast
 import sys
 import typing as t
+from collections import ChainMap
 from collections.abc import Iterable
+from inspect import CO_OPTIMIZED, getattr_static
 
 from corm import constants, registry
 from corm.fields import (
@@ -8,6 +11,8 @@ from corm.fields import (
     KeyNested,
     Nested,
     Relationship,
+    _annotation_expression,
+    _annotation_name,
     _OwningRelationField,
     _RelationField,
 )
@@ -33,6 +38,27 @@ else:
         return attrs.get("__annotations__") or {}
 
 
+def _is_class_var(annotation, names):
+    if annotation is t.ClassVar or t.get_origin(annotation) is t.ClassVar:
+        return True
+
+    # Inspect the outer name without evaluating forward references.
+    expression = _annotation_expression(annotation)
+    if isinstance(expression, ast.Subscript):
+        expression = expression.value
+    name = _annotation_name(expression)
+    if name is None:
+        return False
+
+    root, *members = name.split(".")
+    binding = names.get(root, ...)
+    if binding is ...:
+        return name in {"ClassVar", "typing.ClassVar"}
+    for member in members:
+        binding = getattr_static(binding, member, ...)
+    return binding is t.ClassVar or t.get_origin(binding) is t.ClassVar
+
+
 class EntityMeta(type):
     def __new__(mcs, name, bases, attrs: dict[str, t.Any]):
         fields: dict[str, Field] = {}
@@ -45,7 +71,29 @@ class EntityMeta(type):
         annotations = _namespace_annotations(attrs)
 
         if bases:
+            module_name = attrs.get("__module__")
+            module = (
+                sys.modules.get(module_name) if isinstance(module_name, str) else None
+            )
+            module_globals = vars(module) if module is not None else {}
+            # A class defined in a function can use aliases from that function.
+            caller = sys._getframe(1)
+            local_names = (
+                caller.f_locals if caller.f_code.co_flags & CO_OPTIMIZED else {}
+            )
+            names = ChainMap(attrs, local_names, module_globals)
+            class_vars = {
+                attr_name
+                for attr_name, annotation in annotations.items()
+                if _is_class_var(annotation, names)
+            }
+            for attr_name in class_vars:
+                fields.pop(attr_name, None)
+
             for attr_name, attr_value in attrs.items():
+                if attr_name in class_vars:
+                    continue
+
                 if isinstance(attr_value, Field):
                     fields[attr_name] = attr_value
 
@@ -65,7 +113,11 @@ class EntityMeta(type):
 
             # A class can supply its own annotations mapping.
             for attr_name, _ in annotations.items():  # noqa: PERF102
-                if not attr_name.startswith("_") and attr_name not in fields:
+                if (
+                    not attr_name.startswith("_")
+                    and attr_name not in fields
+                    and attr_name not in class_vars
+                ):
                     fields[attr_name] = Field()
 
         attrs["__fields__"] = fields
