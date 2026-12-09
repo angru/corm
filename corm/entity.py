@@ -3,7 +3,7 @@ import sys
 import typing as t
 from collections import ChainMap
 from collections.abc import Iterable
-from inspect import CO_OPTIMIZED
+from inspect import CO_OPTIMIZED, getattr_static
 
 from corm import constants, registry
 from corm.fields import (
@@ -50,12 +50,12 @@ def _is_class_var(annotation, names):
     if name is None:
         return False
 
-    root, _, member = name.partition(".")
+    root, *members = name.split(".")
     binding = names.get(root, ...)
     if binding is ...:
         return name in {"ClassVar", "typing.ClassVar"}
-    if member:
-        return member == "ClassVar" and binding is t
+    for member in members:
+        binding = getattr_static(binding, member, ...)
     return binding is t.ClassVar or t.get_origin(binding) is t.ClassVar
 
 

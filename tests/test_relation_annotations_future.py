@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import typing
+from types import SimpleNamespace
 from typing import ClassVar as Shared
 
 import pytest
@@ -44,6 +45,34 @@ def test_postponed_class_var_with_a_parameterized_alias():
 
     class Member(Entity):
         kind: MemberKind = "member"
+        name: str
+
+    data = {"name": "Amina"}
+    member = Member(data, Storage())
+
+    assert Member.kind == member.kind == "member"
+    assert data == member.dict() == {"name": "Amina"}
+
+
+def test_postponed_class_var_from_a_module_alias():
+    te = pytest.importorskip("typing_extensions")
+
+    class Member(Entity):
+        kind: te.ClassVar[str] = "member"
+        name: str
+
+    data = {"name": "Amina"}
+    member = Member(data, Storage())
+
+    assert Member.kind == member.kind == "member"
+    assert data == member.dict() == {"name": "Amina"}
+
+
+def test_postponed_class_var_from_a_nested_namespace():
+    aliases = SimpleNamespace(types=SimpleNamespace(MemberKind=typing.ClassVar[str]))
+
+    class Member(Entity):
+        kind: aliases.types.MemberKind = "member"
         name: str
 
     data = {"name": "Amina"}
