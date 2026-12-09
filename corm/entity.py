@@ -66,7 +66,14 @@ class EntityMeta(type):
         for base in bases:
             if issubclass(base, Entity) and base != Entity:
                 for field_name, field in base.__fields__.items():
-                    fields.setdefault(field_name, field)
+                    previous = fields.get(field_name)
+                    owner = field._declaring_owner
+                    # A declaration overrides the field from its own ancestor.
+                    if (
+                        previous is None
+                        or previous._declaring_owner in owner.__mro__[1:]
+                    ):
+                        fields[field_name] = field
 
         annotations = _namespace_annotations(attrs)
 
