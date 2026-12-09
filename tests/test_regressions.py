@@ -3,16 +3,84 @@ import sys
 import pytest
 
 from corm import (
+    AccessMode,
     CormError,
     Entity,
     Field,
     KeyNested,
     Nested,
+    ReadOnlyFieldError,
     RegistryError,
     Relationship,
     Storage,
     registry,
 )
+
+
+def test_falsy_entity_fields_and_relations():
+    class Child(Entity):
+        value: int
+        parent = Relationship("Parent")
+
+    class Target(Entity):
+        id = Field(pk=True)
+
+    class Parent(Entity):
+        name: str
+        label = Field(mode=AccessMode.GET_LOAD_DUMP)
+        children = Nested(Child, many=True, back_populates="parent")
+        target = KeyNested(Target.id, origin="target_id")
+        related = Relationship(Target)
+
+        def __len__(self):
+            return 0
+
+    storage = Storage()
+    first = Target({"id": 1}, storage)
+    second = Target({"id": 2}, storage)
+    parent = Parent(
+        {
+            "name": "before",
+            "label": "fixed",
+            "children": [{"value": 1}],
+            "target_id": 1,
+        },
+        storage,
+    )
+    assert not parent
+    assert isinstance(Parent.name, Field)
+    assert isinstance(Parent.children, Nested)
+    assert isinstance(Parent.target, KeyNested)
+    assert isinstance(Parent.related, Relationship)
+    assert parent.name == "before"
+    assert parent.label == "fixed"
+    assert parent.target is first
+    assert parent.related is None
+    (original,) = parent.children
+    assert original.parent is parent
+
+    with pytest.raises(ReadOnlyFieldError, match="read only"):
+        parent.label = "changed"
+    replacement = Child({"value": 2}, storage)
+    parent.name = "after"
+    parent.children = [replacement]
+    parent.target = second
+    parent.related = first
+
+    assert parent.name == "after"
+    assert parent.children == [replacement]
+    assert replacement.parent is parent
+    assert original.parent is None
+    assert parent.target is second
+    assert parent.related is first
+    parent.children.append(original)
+    assert original.parent is parent
+    assert parent.dict() == {
+        "name": "after",
+        "label": "fixed",
+        "children": [{"value": 2}, {"value": 1}],
+        "target_id": 2,
+    }
 
 
 def test_annotation_only_forward_reference():
