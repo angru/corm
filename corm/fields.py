@@ -3,6 +3,7 @@ import sys
 import typing as t
 import warnings
 from collections.abc import Hashable, Iterable
+from copy import deepcopy
 from types import EllipsisType, NoneType, UnionType
 from weakref import getweakrefcount
 
@@ -93,6 +94,8 @@ def _annotation_entity_type(target):
 
 def proxy_factory(value: t.Any) -> t.Callable[[], t.Any]:
     def proxy():
+        if isinstance(value, (list, dict)):
+            return deepcopy(value)
         return value
 
     return proxy

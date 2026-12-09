@@ -167,6 +167,50 @@ def test_default_values():
     assert data.in_place_callable is list  # NOTICE: expected behaviour
     assert data.in_field == 2
     assert data.in_field_callable == []
+    assert Data({}, data.storage).in_field_callable is not data.in_field_callable
+
+
+def test_mutable_defaults_are_isolated_between_instances():
+    class Data(Entity):
+        items = [{"name": "original"}]  # noqa: RUF012
+        options = Field(default={"labels": ["original"]})
+
+    storage = Storage()
+    first = Data({}, storage)
+    second = Data({}, storage)
+
+    first.items[0]["name"] = "changed"
+    first.options["labels"].append("changed")
+
+    assert second.items == [{"name": "original"}]
+    assert second.options == {"labels": ["original"]}
+
+    raw_items = [{"name": "provided"}]
+    raw_options = {"labels": ["provided"]}
+    provided = Data({"items": raw_items, "options": raw_options}, storage)
+
+    assert provided.items is raw_items
+    assert provided.options is raw_options
+
+
+def test_diamond_inheritance_uses_the_overridden_field():
+    class Base(Entity):
+        value = "base"
+
+    class Left(Base):
+        pass
+
+    class Right(Base):
+        value = Field(pk=True, default="right")
+
+    class Derived(Left, Right):
+        pass
+
+    storage = Storage()
+    derived = Derived({}, storage)
+
+    assert derived.value == "right"
+    assert storage.get(Right.value, "right") is derived
 
 
 def test_same_pk():
