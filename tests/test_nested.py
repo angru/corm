@@ -1,6 +1,6 @@
 import pytest
 
-from corm import Entity, Field, Nested, Relationship, Storage
+from corm import AccessMode, Entity, Field, Nested, Relationship, Storage
 
 
 def test_nested():
@@ -147,6 +147,25 @@ def test_set_value_many():
             }
         ],
     }
+
+
+def test_set_value_many_without_load():
+    class Child(Entity):
+        name: str
+
+    class Parent(Entity):
+        children: list[Child] = Nested(
+            Child, many=True, mode=AccessMode.GET | AccessMode.SET
+        )
+
+    storage = Storage()
+    parent = Parent({}, storage)
+    child = Child({"name": "first"}, storage)
+
+    parent.children = [child]
+
+    assert parent.children == [child]
+    assert "children" not in parent.dict()
 
 
 def test_set_value_with_back_relationship():
