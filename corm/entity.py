@@ -56,7 +56,7 @@ def _is_class_var(annotation, names):
         return name in {"ClassVar", "typing.ClassVar"}
     if member:
         return member == "ClassVar" and binding is t
-    return binding is t.ClassVar
+    return binding is t.ClassVar or t.get_origin(binding) is t.ClassVar
 
 
 class EntityMeta(type):

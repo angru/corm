@@ -39,6 +39,20 @@ def test_postponed_class_var_with_a_local_alias():
     assert data == member.dict() == {"name": "Amina"}
 
 
+def test_postponed_class_var_with_a_parameterized_alias():
+    MemberKind = typing.ClassVar[str]
+
+    class Member(Entity):
+        kind: MemberKind = "member"
+        name: str
+
+    data = {"name": "Amina"}
+    member = Member(data, Storage())
+
+    assert Member.kind == member.kind == "member"
+    assert data == member.dict() == {"name": "Amina"}
+
+
 def test_infer_from_postponed_annotations():
     class User(Entity):
         addresses: typing.Optional[list[Address]] = Nested()  # noqa: UP045
