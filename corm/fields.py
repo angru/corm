@@ -894,7 +894,8 @@ class Nested(_EntityRelationField, _OwningRelationField):
         old_value = Field.__get__(self, instance, type(instance))
         if self.many:
             items = list(t.cast("list[Entity]", value))
-            old_value.clear()
+            if isinstance(old_value, NestedList):
+                old_value.clear()
 
             value = NestedList(
                 entity=instance,
