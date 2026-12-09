@@ -1,7 +1,9 @@
 import ast
 import sys
 import typing as t
+from collections import ChainMap
 from collections.abc import Iterable
+from inspect import CO_OPTIMIZED
 
 from corm import constants, registry
 from corm.fields import (
@@ -36,7 +38,7 @@ else:
         return attrs.get("__annotations__") or {}
 
 
-def _is_class_var(annotation, attrs, module_globals):
+def _is_class_var(annotation, names):
     if annotation is t.ClassVar or t.get_origin(annotation) is t.ClassVar:
         return True
 
@@ -49,7 +51,7 @@ def _is_class_var(annotation, attrs, module_globals):
         return False
 
     root, _, member = name.partition(".")
-    binding = attrs.get(root, module_globals.get(root, ...))
+    binding = names.get(root, ...)
     if binding is ...:
         return name in {"ClassVar", "typing.ClassVar"}
     if member:
@@ -74,10 +76,16 @@ class EntityMeta(type):
                 sys.modules.get(module_name) if isinstance(module_name, str) else None
             )
             module_globals = vars(module) if module is not None else {}
+            # A class defined in a function can use aliases from that function.
+            caller = sys._getframe(1)
+            local_names = (
+                caller.f_locals if caller.f_code.co_flags & CO_OPTIMIZED else {}
+            )
+            names = ChainMap(attrs, local_names, module_globals)
             class_vars = {
                 attr_name
                 for attr_name, annotation in annotations.items()
-                if _is_class_var(annotation, attrs, module_globals)
+                if _is_class_var(annotation, names)
             }
             for attr_name in class_vars:
                 fields.pop(attr_name, None)
