@@ -169,6 +169,22 @@ def test_default_values():
     assert data.in_field_callable == []
 
 
+def test_mutable_defaults_are_isolated_between_instances():
+    class Data(Entity):
+        items = [{"name": "original"}]  # noqa: RUF012
+        options = Field(default={"labels": ["original"]})
+
+    storage = Storage()
+    first = Data({}, storage)
+    second = Data({}, storage)
+
+    first.items[0]["name"] = "changed"
+    first.options["labels"].append("changed")
+
+    assert second.items == [{"name": "original"}]
+    assert second.options == {"labels": ["original"]}
+
+
 def test_same_pk():
     class User(Entity):
         id: int = Field(pk=True)
