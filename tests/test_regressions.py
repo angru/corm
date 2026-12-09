@@ -165,6 +165,20 @@ def test_registry_replaces_same_full_name():
     assert registry.get("pkg.users.User") is second
 
 
+def test_nested_short_name_with_registry_alias():
+    class Primary(Entity):
+        value: int
+
+    registry.add(Primary, name="models.Primary")
+
+    class Container(Entity):
+        primary = Nested("Primary")
+
+    container = Container({"primary": {"value": 42}}, Storage())
+    assert type(container.primary) is Primary
+    assert container.primary.value == 42
+
+
 def test_registry_short_name_ambiguity_and_full_names():
     first = type("User", (Entity,), {"__module__": "pkg.first"})
     second = type("User", (Entity,), {"__module__": "pkg.second"})
