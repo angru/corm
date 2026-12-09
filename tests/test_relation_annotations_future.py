@@ -1,10 +1,28 @@
 from __future__ import annotations
 
 import typing
+from typing import ClassVar as Shared
 
 import pytest
 
 from corm import Entity, Nested, RegistryError, Relationship, Storage, registry
+
+
+def test_postponed_class_vars_stay_on_the_class():
+    class Base(Entity):
+        group: Shared[str] = "staff"
+
+    class Member(Base):
+        kind: "typing.ClassVar[str]" = "member"  # noqa: UP037
+        group: Shared[str]
+        name: str
+
+    data = {"name": "Amina"}
+    member = Member(data, Storage())
+
+    assert Member.kind == member.kind == "member"
+    assert Member.group == member.group == "staff"
+    assert data == member.dict() == {"name": "Amina"}
 
 
 def test_infer_from_postponed_annotations():

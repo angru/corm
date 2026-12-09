@@ -1,3 +1,4 @@
+import ast
 import sys
 import typing as t
 from collections.abc import Iterable
@@ -8,6 +9,8 @@ from corm.fields import (
     KeyNested,
     Nested,
     Relationship,
+    _annotation_expression,
+    _annotation_name,
     _OwningRelationField,
     _RelationField,
 )
@@ -33,6 +36,27 @@ else:
         return attrs.get("__annotations__") or {}
 
 
+def _is_class_var(annotation, attrs, module_globals):
+    if annotation is t.ClassVar or t.get_origin(annotation) is t.ClassVar:
+        return True
+
+    # Inspect the outer name without evaluating forward references.
+    expression = _annotation_expression(annotation)
+    if isinstance(expression, ast.Subscript):
+        expression = expression.value
+    name = _annotation_name(expression)
+    if name is None:
+        return False
+
+    root, _, member = name.partition(".")
+    binding = attrs.get(root, module_globals.get(root, ...))
+    if binding is ...:
+        return name in {"ClassVar", "typing.ClassVar"}
+    if member:
+        return member == "ClassVar" and binding is t
+    return binding is t.ClassVar
+
+
 class EntityMeta(type):
     def __new__(mcs, name, bases, attrs: dict[str, t.Any]):
         fields: dict[str, Field] = {}
@@ -45,7 +69,23 @@ class EntityMeta(type):
         annotations = _namespace_annotations(attrs)
 
         if bases:
+            module_name = attrs.get("__module__")
+            module = (
+                sys.modules.get(module_name) if isinstance(module_name, str) else None
+            )
+            module_globals = vars(module) if module is not None else {}
+            class_vars = {
+                attr_name
+                for attr_name, annotation in annotations.items()
+                if _is_class_var(annotation, attrs, module_globals)
+            }
+            for attr_name in class_vars:
+                fields.pop(attr_name, None)
+
             for attr_name, attr_value in attrs.items():
+                if attr_name in class_vars:
+                    continue
+
                 if isinstance(attr_value, Field):
                     fields[attr_name] = attr_value
 
@@ -65,7 +105,11 @@ class EntityMeta(type):
 
             # A class can supply its own annotations mapping.
             for attr_name, _ in annotations.items():  # noqa: PERF102
-                if not attr_name.startswith("_") and attr_name not in fields:
+                if (
+                    not attr_name.startswith("_")
+                    and attr_name not in fields
+                    and attr_name not in class_vars
+                ):
                     fields[attr_name] = Field()
 
         attrs["__fields__"] = fields
