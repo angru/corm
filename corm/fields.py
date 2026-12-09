@@ -467,13 +467,13 @@ class Field:
         self.default = default
 
     def __get__(self, instance: "Entity", owner) -> t.Any:
-        if instance:
+        if instance is not None:
             return instance._data.get(t.cast(str, self.origin))
         else:
             return self
 
     def __set__(self, instance: "Entity", value: t.Any) -> None:
-        if not instance:
+        if instance is None:
             raise ReadOnlyFieldError(f"Not able to change {self} on class")
         self._check_writable(instance)
         if self.pk:
@@ -863,7 +863,7 @@ class Nested(_EntityRelationField, _OwningRelationField):
         return value
 
     def __get__(self, instance: "Entity", owner):
-        if instance and self.many and self.back_populates is not None:
+        if instance is not None and self.many and self.back_populates is not None:
             return _PairedList._get(self, instance)
         return super().__get__(instance, owner)
 
@@ -877,7 +877,7 @@ class Nested(_EntityRelationField, _OwningRelationField):
         instance: "Entity",
         value: "list[Entity] | Entity | None",
     ) -> None:
-        if not instance:
+        if instance is None:
             return super().__set__(instance, value)
         self._check_writable(instance)
 
@@ -980,7 +980,7 @@ class Relationship(_EntityRelationField):
         )
 
     def __get__(self, instance: "Entity", owner):
-        if not instance:
+        if instance is None:
             return super().__get__(instance, owner)
 
         field = self._owning_field
@@ -1002,7 +1002,7 @@ class Relationship(_EntityRelationField):
         )
 
     def __set__(self, instance, value):
-        if not instance:
+        if instance is None:
             return super().__set__(instance, value)
         self._check_writable(instance)
 
@@ -1210,7 +1210,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
     def __get__(self, instance: "Entity", owner):
         data = super().__get__(instance, owner)
 
-        if not instance or data is None:
+        if instance is None or data is None:
             return data
 
         if self.many:
@@ -1280,7 +1280,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
         instance: "Entity",
         value: "Entity | list[Entity] | None",
     ) -> None:
-        if not instance:
+        if instance is None:
             return super().__set__(instance, value)
         self._check_writable(instance)
 
