@@ -1,6 +1,7 @@
 import pytest
 
 from corm import DuplicateKeyError, Entity, Field, Relationship, RelationType, Storage
+from corm.storage import EntityRef
 
 
 def test_add_by_primary_key():
@@ -199,6 +200,52 @@ def test_make_relation():
         Address,
         RelationType.RELATED,
     ) == [address1]
+
+
+def test_relations_from_unhashable_source():
+    class Source(Entity):
+        __hash__ = None
+
+    storage = Storage()
+    source = Source({}, storage)
+    first = Entity({}, storage)
+    second = Entity({}, storage)
+    related = RelationType.RELATED
+
+    assert storage.get_related_entities(source, Entity, related) == []
+    storage.make_relation(source, first, related)
+    storage.make_relation(source, second, related)
+    assert storage.get_related_entities(source, Entity, related) == [first, second]
+    assert storage.get_one_related_entity(source, Entity, related) is first
+
+    storage._reorder_relations(source, related, [second, first])
+    assert storage.get_related_entities(source, Entity, related) == [second, first]
+
+    storage.remove_relation(source, first, related)
+    assert storage.get_related_entities(source, Entity, related) == [second]
+    storage.remove_relations(source, Entity, related)
+    assert storage.get_one_related_entity(source, Entity, related) is None
+
+
+def test_register_unhashable_source_with_pending_relation():
+    class Source(Entity):
+        id: int = Field(pk=True)
+        __hash__ = None
+
+    storage = Storage()
+    target = Entity({}, storage)
+    related = RelationType.RELATED
+    ref = EntityRef(Source.id, 1)
+    storage.make_key_relation(Source.id, 1, related, target)
+    assert storage.get_one_related_entity(ref, Entity, related) is target
+
+    source = Source({"id": 1}, storage)
+
+    assert storage.get(Source.id, 1) is source
+    assert storage.get_related_entities(source, Entity, related) == [target]
+    assert storage.get_related_entities(ref, Entity, related) == []
+    storage.remove_relation(source, target, related)
+    assert storage.get_related_entities(source, Entity, related) == []
 
 
 def test_remove_relation():
