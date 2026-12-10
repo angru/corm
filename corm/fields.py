@@ -1304,11 +1304,15 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
             ]
 
             if self.back_relation:
-                for old_related_entity in getattr(instance, self.name):
+                storage = instance.storage
+                for item in super().__get__(instance, type(instance)) or ():
+                    key = self.key_manager.get(item)
                     _apply_relation(
                         self,
-                        instance.storage.remove_relation,
-                        from_=old_related_entity,
+                        storage.remove_relation,
+                        from_=storage._key_relation_source(
+                            self.related_entity_field, key
+                        ),
                         to_=instance,
                         relation_type=self.back_relation,
                     )
@@ -1316,7 +1320,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
                 for related_entity in related_entities:
                     _apply_relation(
                         self,
-                        instance.storage.make_relation,
+                        storage.make_relation,
                         from_=related_entity,
                         to_=instance,
                         relation_type=self.back_relation,

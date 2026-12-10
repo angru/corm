@@ -150,6 +150,12 @@ class Storage:
         """Return a snapshot of indexed instances, including subclasses."""
         return list(self.iter_entities(entity_type))
 
+    def _key_relation_source(self, field: object, key: Hashable) -> Entity | EntityRef:
+        entity = self.get(field, key)
+        if entity is None:
+            return EntityRef(field, key)
+        return entity
+
     def make_key_relation(
         self,
         field_from: object,
@@ -157,14 +163,8 @@ class Storage:
         relation_type: Hashable,
         to: Entity,
     ) -> None:
-        entity: Entity | EntityRef | None = self.get(field_from, key_from)
-
-        if entity is None:
-            # if entity with that key is not present in storage yet
-            # we resolve it later
-            entity = EntityRef(field=field_from, key=key_from)
-
-        self.make_relation(from_=entity, to_=to, relation_type=relation_type)
+        source = self._key_relation_source(field_from, key_from)
+        self.make_relation(from_=source, to_=to, relation_type=relation_type)
 
     def make_relation(
         self,

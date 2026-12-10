@@ -237,6 +237,31 @@ def test_change_values():
     }
 
 
+@pytest.mark.parametrize("required", [True, False])
+def test_many_assignment_removes_pending_back_relations(required):
+    class Target(Entity):
+        id: int = Field(pk=True)
+        owners: list["Owner"] = Relationship()
+
+    class Owner(Entity):
+        targets: list[Target] = KeyNested(
+            Target.id, back_relation=True, required=required
+        )
+
+    storage = Storage()
+    old_target = Target({"id": 1}, storage)
+    new_target = Target({"id": 3}, storage)
+    owner = Owner({"targets": [1, 2]}, storage)
+
+    owner.targets = [new_target]
+    delayed_target = Target({"id": 2}, storage)
+
+    assert owner.targets == [new_target]
+    assert old_target.owners == []
+    assert delayed_target.owners == []
+    assert new_target.owners == [owner]
+
+
 def test_failed_many_assignment_preserves_back_relations():
     class Target(Entity):
         id: int = Field(pk=True)
