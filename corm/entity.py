@@ -208,6 +208,7 @@ class Entity(metaclass=EntityMeta):
     def dict(
         self, strip_none: bool = False, *, exclude: Iterable[str] = ()
     ) -> dict[str, t.Any]:
+        excluded_keys = {exclude} if isinstance(exclude, str) else set(exclude)
         data = self._data.copy()
 
         # Writable fields without a load or dump representation are transient.
@@ -232,6 +233,10 @@ class Entity(metaclass=EntityMeta):
 
         for name, field in self.__fields__.items():
             if field.mode & constants.AccessMode.DUMP:
+                destination = t.cast(str, field.destination)
+                if destination in excluded_keys:
+                    continue
+
                 value = getattr(self, name)
 
                 if strip_none and value is None:
@@ -243,10 +248,8 @@ class Entity(metaclass=EntityMeta):
                     else:
                         value = value.dict(strip_none=strip_none)
 
-                data[t.cast(str, field.destination)] = value
+                data[destination] = value
 
-        if isinstance(exclude, str):
-            exclude = (exclude,)
-        for key in exclude:
+        for key in excluded_keys:
             data.pop(key, None)
         return data
