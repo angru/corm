@@ -41,7 +41,7 @@ def _relation_base_types(
 
 
 class _UnhashableRelation:
-    # Preserve equality-based membership for targets without a hash.
+    # Preserve equality-based membership for entities without a hash.
     def __init__(self, target: Entity | EntityRef):
         self.target = target
 
@@ -66,12 +66,22 @@ def _relation_key(target: _RelationTarget) -> Hashable:
     return key
 
 
+def _relation_source_key(source: _RelationTarget) -> Hashable:
+    if isinstance(source, EntityRef):
+        return source
+    try:
+        hash(source)
+    except TypeError:
+        return _UnhashableRelation(source)
+    return source
+
+
 class Storage:
     def __init__(self) -> None:
         self._entities: dict[EntityRef, Entity] = {}
         self._key_additions = 0
         self._key_moves = 0
-        self._relations: defaultdict[_RelationTarget, _RelationBuckets] = defaultdict(
+        self._relations: defaultdict[Hashable, _RelationBuckets] = defaultdict(
             functools.partial(defaultdict, _RelationBucket)
         )
 
@@ -104,9 +114,10 @@ class Storage:
         self._key_additions += 1
         pending = self._relations.pop(key, None)
         if pending:
-            current = self._relations.get(entity)
+            source_key = _relation_source_key(entity)
+            current = self._relations.get(source_key)
             if current is None:
-                self._relations[entity] = pending
+                self._relations[source_key] = pending
             else:
                 for relation, matches in pending.items():
                     bucket = current[relation]
@@ -173,7 +184,7 @@ class Storage:
         relation_type: Hashable,
     ) -> None:
         # TODO: probably weakref will be better
-        relations = self._relations[from_]
+        relations = self._relations[_relation_source_key(from_)]
         target_type = type(to_)
         matches = relations[target_type, relation_type]
         key = _relation_key(to_)
@@ -197,7 +208,11 @@ class Storage:
         related_entity_type: type[object],
         relation_type: Hashable,
     ) -> _RelationBucket:
-        relations = self._relations.get(entity) if entity is not None else None
+        relations = (
+            self._relations.get(_relation_source_key(entity))
+            if entity is not None
+            else None
+        )
         if relations is None:
             return _EMPTY_BUCKET
         return relations.get((related_entity_type, relation_type), _EMPTY_BUCKET)
@@ -208,7 +223,7 @@ class Storage:
         relation_type: Hashable,
         ordered_targets: Iterable[_RelationTarget],
     ) -> None:
-        relations = self._relations[entity]
+        relations = self._relations[_relation_source_key(entity)]
         for target in ordered_targets:
             key = _relation_key(target)
             target_type = type(target)
@@ -243,7 +258,7 @@ class Storage:
         relation_type: Hashable,
     ) -> None:
         target_type = type(to_)
-        relations = self._relations.get(from_)
+        relations = self._relations.get(_relation_source_key(from_))
         matches = (
             relations.get((target_type, relation_type), _EMPTY_BUCKET)
             if relations
