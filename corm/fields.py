@@ -1225,7 +1225,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
             key = self.key_manager.get(data)
             entity = self._lookup_target(instance.storage, key)
 
-            if not entity and self.required:
+            if entity is None and self.required:
                 raise EntityNotFoundError(
                     f"{self}: Can't find {self.related_entity_field}={key} in storage"
                 )
@@ -1247,7 +1247,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
         for item in instance._data.get(self.origin) or ():
             key = self.key_manager.get(item)
             entity = self._lookup_target(instance.storage, key)
-            if entity:
+            if entity is not None:
                 result.append(entity)
             elif self.required:
                 raise EntityNotFoundError(
