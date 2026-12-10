@@ -2,7 +2,16 @@ from typing import ClassVar
 
 import pytest
 
-from corm import AccessMode, Entity, Field, Nested, Relationship, Storage
+from corm import (
+    AccessMode,
+    Entity,
+    EntityNotFoundError,
+    Field,
+    KeyNested,
+    Nested,
+    Relationship,
+    Storage,
+)
 
 
 def test_access_mode_values():
@@ -152,6 +161,27 @@ def test_exclude_uses_top_level_output_keys():
     }
     assert parent.dict() == original
     assert storage.get(Parent.pk, 7) is parent
+
+
+def test_exclude_skips_unresolved_key_nested_field():
+    class Address(Entity):
+        id: int = Field(pk=True)
+
+    class User(Entity):
+        name: str
+        address: Address = KeyNested(
+            Address.id,
+            mode=AccessMode.GET_LOAD_DUMP,
+            origin="address_id",
+            destination="saved_address",
+            required=True,
+        )
+
+    user = User({"name": "Amina", "address_id": 1, "extra": 9}, Storage())
+
+    assert user.dict(exclude="saved_address") == {"name": "Amina", "extra": 9}
+    with pytest.raises(EntityNotFoundError):
+        user.dict()
 
 
 def test_default_values():
