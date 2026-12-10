@@ -4,6 +4,7 @@ import pytest
 
 from corm import (
     Entity,
+    EntityNotFoundError,
     Field,
     KeyManager,
     KeyNested,
@@ -53,6 +54,32 @@ def test_nested_key():
 
     with pytest.raises(ValueError):
         holder.entities
+
+
+def test_nested_key_resolves_zero_length_entity():
+    class Target(Entity):
+        id: int = Field(pk=True)
+
+        def __len__(self) -> int:
+            return 0
+
+    class Holder(Entity):
+        target: Target = KeyNested(Target.id)
+        targets: list[Target] = KeyNested(Target.id, many=True)
+
+    storage = Storage()
+    target = Target({"id": 1}, storage)
+    holder = Holder({"target": 1, "targets": [1]}, storage)
+
+    assert holder.target is target
+    (resolved_target,) = holder.targets
+    assert resolved_target is target
+
+    missing = Holder({"target": 2, "targets": [1, 2]}, storage)
+    with pytest.raises(EntityNotFoundError, match=r"=2 in storage"):
+        missing.target
+    with pytest.raises(EntityNotFoundError, match=r"=2 in storage"):
+        missing.targets
 
 
 def test_make_back_relationship():
