@@ -1305,7 +1305,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
 
             if self.back_relation:
                 storage = instance.storage
-                for item in instance._data.get(self.origin) or ():
+                for item in super().__get__(instance, type(instance)) or ():
                     key = self.key_manager.get(item)
                     _apply_relation(
                         self,
