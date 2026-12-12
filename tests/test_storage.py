@@ -127,6 +127,39 @@ def test_change_one_of_two_primary_keys():
     assert storage.get(User.username, "john") is user
 
 
+@pytest.mark.parametrize("attribute", ["id", "alias"])
+def test_change_primary_keys_with_shared_origin(attribute):
+    class User(Entity):
+        id: int = Field(pk=True, origin="user_id")
+        alternate_id: int = Field(pk=True, origin="user_id")
+        alias: int = Field(origin="user_id")
+
+    class ExternalUser(User):
+        # Reserve a value in the second index only.
+        id: int = Field(origin="user_id")
+
+    storage = Storage()
+    data = {"user_id": 1}
+    user = User(data, storage)
+    other = ExternalUser({"user_id": 5}, storage)
+
+    setattr(user, attribute, 2)
+
+    assert user.id == user.alternate_id == user.alias == 2
+    for field in (User.id, User.alternate_id):
+        assert storage.get(field, 1) is None
+        assert storage.get(field, 2) is user
+
+    with pytest.raises(DuplicateKeyError):
+        setattr(user, attribute, 5)
+
+    assert data == {"user_id": 2}
+    assert storage.get(User.id, 2) is user
+    assert storage.get(User.alternate_id, 2) is user
+    assert storage.get(User.id, 5) is None
+    assert storage.get(User.alternate_id, 5) is other
+
+
 def test_read_missing_relation_does_not_modify_storage():
     class User(Entity):
         pass
