@@ -479,7 +479,9 @@ class Field:
         if instance is None:
             raise ReadOnlyFieldError(f"Not able to change {self} on class")
         self._check_writable(instance)
-        if self.pk:
+        if self.pk or any(
+            field.origin == self.origin for field in instance.__pk_fields__ or ()
+        ):
             instance.storage._set_primary_key(instance, self, value)
         else:
             instance._data[t.cast(str, self.origin)] = value

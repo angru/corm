@@ -127,15 +127,19 @@ class Storage:
 
     def _set_primary_key(self, entity: Entity, field: Field, value: Hashable) -> None:
         origin = t.cast(str, field.origin)
-        old_key = EntityRef(field, getattr(entity, field.name))
-        if self._entities.get(old_key) is not entity:
-            entity._data[origin] = value
-            return
+        moves = []
+        for key_field in entity.__pk_fields__ or ():
+            if key_field.origin != origin:
+                continue
+            old_key = EntityRef(key_field, getattr(entity, key_field.name))
+            if self._entities.get(old_key) is not entity:
+                continue
+            new_key = self._check_primary_key(key_field, value, entity=entity)
+            if old_key != new_key:
+                moves.append((old_key, new_key))
 
-        new_key = self._check_primary_key(field, value, entity=entity)
-        move_key = old_key != new_key
         entity._data[origin] = value
-        if move_key:
+        for old_key, new_key in moves:
             self._key_moves += 1
             del self._entities[old_key]
             self._index_entity(new_key, entity)
