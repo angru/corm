@@ -3,6 +3,7 @@ from __future__ import annotations
 import typing
 from types import SimpleNamespace
 from typing import ClassVar as Shared
+from typing import Union
 
 import pytest
 
@@ -111,3 +112,25 @@ def test_infer_from_postponed_annotations():
     assert user.manager is None
     assert user.contacts == user.addresses
     assert user.primary is primary
+
+
+def test_load_nested_relations_from_postponed_unions():
+    class User(Entity):
+        address: Union[Address, None] = Nested()  # noqa: UP007
+        addresses: typing.Union[  # noqa: UP007, RUF036
+            None, list[Address]
+        ] = Nested()
+
+    class Address(Entity):
+        city: str
+
+    user = User(
+        {"address": {"city": "Nicosia"}, "addresses": [{"city": "Larnaca"}]},
+        Storage(),
+    )
+
+    assert isinstance(user.address, Address)
+    assert user.address.city == "Nicosia"
+    (address,) = user.addresses
+    assert isinstance(address, Address)
+    assert address.city == "Larnaca"
