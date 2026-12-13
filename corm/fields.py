@@ -64,6 +64,13 @@ def _annotation_parts(annotation):
                 match _annotation_name(alias):
                     case "Optional" | "typing.Optional":
                         return _annotation_parts(item)
+                    case "Union" | "typing.Union":
+                        match item:
+                            case ast.Tuple(
+                                elts=[ast.Constant(value=None), target]
+                                | [target, ast.Constant(value=None)]
+                            ):
+                                return _annotation_parts(target)
                     case "list" | "List" | "typing.List":
                         return item, True
             case _:
