@@ -149,6 +149,32 @@ def test_set_value_many():
     }
 
 
+def test_nested_list_extend_itself(monkeypatch):
+    class Child(Entity):
+        name: str
+
+    class Parent(Entity):
+        children: list[Child] = Nested(Child, many=True)
+
+    parent = Parent({"children": [{"name": "first"}, {"name": "second"}]}, Storage())
+    children = parent.children
+    original = list(children)
+    append = children.append
+    appended = []
+
+    def bounded_append(child):
+        assert len(appended) < len(original), "extend appended too many items"
+        appended.append(child)
+        append(child)
+
+    monkeypatch.setattr(children, "append", bounded_append)
+    children.extend(children)
+
+    assert appended == original
+    assert children == original * 2
+    assert parent.dict() == {"children": [{"name": "first"}, {"name": "second"}] * 2}
+
+
 def test_set_value_many_without_load():
     class Child(Entity):
         name: str
