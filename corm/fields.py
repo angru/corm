@@ -201,6 +201,8 @@ class RelationshipList(list["Entity"]):
         super().append(entity)
 
     def extend(self, entities: Iterable["Entity"]) -> None:
+        if entities is self:
+            entities = self.copy()
         for entity in entities:
             self.append(entity)
 
