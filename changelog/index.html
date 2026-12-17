@@ -643,7 +643,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#020" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.2.0
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.2.0">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -662,6 +673,17 @@
     <span class="md-ellipsis">
       
         Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
       
     </span>
   </a>
@@ -736,7 +758,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -847,7 +869,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -905,7 +927,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#020" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.2.0
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.2.0">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -924,6 +957,17 @@
     <span class="md-ellipsis">
       
         Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
       
     </span>
   </a>
@@ -998,7 +1042,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1109,7 +1153,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1148,17 +1192,39 @@
 <p>All notable changes to corm are documented here. The format follows
 <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
 <h2 id="unreleased">Unreleased</h2>
+<h2 id="020">0.2.0</h2>
 <h3 id="added">Added</h3>
 <ul>
 <li>Add <code>Storage.get_entities()</code> to return a new list of entities of the requested
   type from the primary-key index, including subclasses. The list contains
   each object once by identity, in unspecified order. Later additions leave
   the list's membership unchanged, and edits to the listed objects remain visible.</li>
+<li>Add a <code>Storage</code> entity snapshot method.</li>
 </ul>
 <h3 id="changed">Changed</h3>
 <ul>
 <li>The base <code>Entity</code> uses slots. Direct subclasses can declare <code>__slots__ = ()</code>
   to omit the instance <code>__dict__</code> while retaining support for weak references.</li>
+<li>Appending to a <code>KeyNested</code> list no longer copies the key list a second time.</li>
+</ul>
+<h3 id="fixed">Fixed</h3>
+<ul>
+<li>Resolve zero-length <code>KeyNested</code> targets and relation sources that are
+  unhashable.</li>
+<li>Update every primary key that shares an origin.</li>
+<li>Support postponed <code>Union[X, None]</code> relation annotations.</li>
+<li>Fix self-extension of nested lists and allow the first assignment to a nested
+  list without loading it.</li>
+<li>Keep field access working on falsy entities.</li>
+<li>Keep <code>ClassVar</code> as a class attribute, preserve an inherited primary key and
+  field priority under multiple inheritance, and isolate default values between
+  instances.</li>
+<li>Fix short entity name lookup with aliases.</li>
+<li>Preserve values when export keys are swapped, skip excluded fields before
+  resolving export values, and preserve reverse relations when preparing keys
+  fails.</li>
+<li>Fix reassignment of nested fields with custom origins and drop deferred
+  back-references when a <code>KeyNested</code> list is replaced.</li>
 </ul>
 <h2 id="010">0.1.0</h2>
 <p>The library API and behavior from 0.0.7 carry forward into 0.1.0. The
@@ -1184,7 +1250,7 @@ release audit verified the following public contracts:</p>
 <li>Add document-scoped <code>Storage.rekey</code> to rewrite a primary key and its loaded
   document references. (<a href="https://github.com/angru/corm/issues/9">#9</a>)</li>
 </ul>
-<h3 id="fixed">Fixed</h3>
+<h3 id="fixed_1">Fixed</h3>
 <ul>
 <li>Persist appends to unpaired <code>KeyNested</code> lists while preserving existing raw
   records and unresolved references. (<a href="https://github.com/angru/corm/issues/75">#75</a>)</li>
@@ -1243,7 +1309,7 @@ release audit verified the following public contracts:</p>
 <li>Remove the unused <code>corm.hooks</code> module.
   (<a href="https://github.com/angru/corm/pull/27">#27</a>)</li>
 </ul>
-<h3 id="fixed_1">Fixed</h3>
+<h3 id="fixed_2">Fixed</h3>
 <ul>
 <li>Preserve nested entity data when exporting dictionaries. Fix field inference
   and relationship reassignment, and reject duplicate keys before loading
