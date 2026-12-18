@@ -1,3 +1,6 @@
+import gc
+import weakref
+
 import pytest
 
 from corm import DuplicateKeyError, Entity, Field, Relationship, RelationType, Storage
@@ -392,6 +395,38 @@ def test_remove_relations():
     ) == [address3]
 
 
+def test_remove_last_relation_releases_entities():
+    class Member(Entity):
+        pass
+
+    class Manager(Member):
+        pass
+
+    storage = Storage()
+    team = Entity({}, storage)
+    member = Member({}, storage)
+    related = RelationType.RELATED
+    storage.make_relation(team, member, related)
+    refs = []
+
+    for _ in range(50):
+        source = Entity({}, storage)
+        target = Manager({}, storage)
+        refs.extend((weakref.ref(source), weakref.ref(target)))
+        storage.make_relation(source, target, related)
+        assert len(storage._relations) == 2
+        assert len(storage._relations[source]) == 3
+
+        storage.remove_relation(source, target, related)
+        assert len(storage._relations) == 1
+        assert source not in storage._relations
+        del source, target
+
+    gc.collect()
+    assert all(ref() is None for ref in refs)
+    assert storage.get_related_entities(team, Member, related) == [member]
+
+
 def test_remove_subclass_relations_from_all_lookups():
     class Member(Entity):
         pass
@@ -457,10 +492,21 @@ def test_remove_subclass_relations_from_all_lookups():
     assert storage.get_related_entities(team, Director, RelationType.PARENT) == [
         other_director,
     ]
+    assert {
+        entity_type
+        for entity_type, relation in storage._relations[team]
+        if relation == related
+    } == {Member, Contractor, Entity}
 
     storage.remove_relations(team, Member, related)
     assert storage.get_related_entities(team, Contractor, related) == []
     assert storage.get_related_entities(team, Entity, related) == []
+    assert all(
+        relation == RelationType.PARENT for _, relation in storage._relations[team]
+    )
+
+    storage.remove_relation(team, other_director, RelationType.PARENT)
+    assert not storage._relations
 
 
 @pytest.mark.parametrize("hashable", [False, True])
