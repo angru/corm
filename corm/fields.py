@@ -731,6 +731,30 @@ class _OwningRelationField(_RelationField):
     def _remove_paired_item(self, owner, target):
         self._unlink(owner, self._source_for_target(target))
 
+    def _check_nested_cycle(self, owner, sources):
+        if not isinstance(self, Nested) or not sources:
+            return
+
+        targets = {id(source) for source in sources}
+        pending = [owner]
+        seen = set()
+        while pending:
+            ancestor = pending.pop()
+            if id(ancestor) in targets:
+                raise RelationError(f"Cannot create a cycle for {self}")
+            if id(ancestor) in seen:
+                continue
+            seen.add(id(ancestor))
+            for field in ancestor.__fields__.values():
+                if isinstance(field, Relationship) and isinstance(
+                    nested := field._owning_field, Nested
+                ):
+                    pending.extend(
+                        owner.storage.get_related_entities(
+                            ancestor, nested._declaring_owner, nested
+                        )
+                    )
+
     def _replace_paired_data(self, owner, data, *, loading=False):
         relationship = self._resolve_pair()
         if not loading:
@@ -743,6 +767,7 @@ class _OwningRelationField(_RelationField):
             raise RelationError(f"Duplicate entities for {self}")
 
         added = [source for source in sources if source not in old_sources]
+        self._check_nested_cycle(owner, added)
         storage = owner.storage
         if not relationship.many:
             moves = []
@@ -794,6 +819,7 @@ class _OwningRelationField(_RelationField):
         bucket = storage._get_relation_bucket(source, self._declaring_owner, self)
         if _relation_key(owner) in bucket:
             raise RelationError(f"Duplicate entities for {self}")
+        self._check_nested_cycle(owner, (source,))
         if not relationship.many:
             old_owner = next(iter(bucket.values()), None)
             if old_owner is not None:
@@ -1077,6 +1103,10 @@ class Relationship(_EntityRelationField):
         for owner in added + removed:
             self._check_paired_owner(target, owner)
         prepared = [(owner, field._prepare_target(owner, target)) for owner in added]
+        if self.many:
+            # Validate the whole reverse edit before unlinking any old owners.
+            for owner, item in prepared:
+                field._check_nested_cycle(owner, (item,))
 
         source = field._source_for_target(target)
         # A single reverse link is moved by the owning field when it attaches.

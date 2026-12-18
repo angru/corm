@@ -7,6 +7,7 @@ from corm import (
     KeyManager,
     KeyNested,
     Nested,
+    RelationError,
     Relationship,
     RelationType,
     Storage,
@@ -394,6 +395,104 @@ def test_move_a_node_through_either_side():
     assert root.children == []
     assert other.children == [child]
     assert child.parent is other
+
+
+@pytest.fixture
+def item_tree():
+    # The self-nested Item model from docs/examples/relationships_self_nested.py.
+    class Item(Entity):
+        id: int
+        items: list["Item"] = Nested(back_populates="parent", default=list)
+        parent: "Item | None" = Relationship()
+
+    return Item(
+        {
+            "id": 1,
+            "items": [
+                {"id": 2, "items": [{"id": 3, "items": [{"id": 4}]}]},
+                {"id": 5},
+            ],
+        },
+        Storage(),
+    )
+
+
+@pytest.mark.parametrize("operation", ["parent", "append", "extend", "assign"])
+@pytest.mark.parametrize("ancestor_index", [0, 1, 2], ids=["root", "parent", "self"])
+def test_nested_cycle_preserves_tree(item_tree, operation, ancestor_index):
+    root = item_tree
+    branch, sibling = root.items
+    (descendant,) = branch.items
+    (child,) = descendant.items
+    ancestor = [root, branch, descendant][ancestor_index]
+    before = root.dict()
+    view = descendant.items
+
+    with pytest.raises(RelationError, match="cycle"):
+        if operation == "parent":
+            ancestor.parent = descendant
+        elif operation == "append":
+            view.append(ancestor)
+        elif operation == "extend":
+            view.extend([sibling, ancestor])
+        else:
+            descendant.items = [sibling, ancestor]
+
+    assert root.dict() == before
+    assert root.parent is None
+    assert branch.parent is sibling.parent is root
+    assert descendant.parent is branch
+    assert child.parent is descendant
+    assert view == descendant.items == [child]
+
+
+@pytest.mark.parametrize("operation", ["parent", "append", "extend", "assign"])
+def test_nested_move_between_sibling_branches(item_tree, operation):
+    root = item_tree
+    branch, sibling = root.items
+    (descendant,) = branch.items
+    before = descendant.dict()
+
+    if operation == "parent":
+        descendant.parent = sibling
+    elif operation == "append":
+        sibling.items.append(descendant)
+    elif operation == "extend":
+        sibling.items.extend([descendant])
+    else:
+        sibling.items = [descendant]
+
+    assert descendant.parent is sibling
+    assert branch.items == []
+    assert sibling.items == [descendant]
+    assert root.dict() == {
+        "id": 1,
+        "items": [{"id": 2, "items": []}, {"id": 5, "items": [before]}],
+    }
+
+
+def test_nested_cycle_through_multiple_pairs_preserves_reverse_assignment():
+    class Node(Entity):
+        children: list["Node"] = Nested(back_populates="parents", default=list)
+        parents: list["Node"] = Relationship()
+        single: "Node | None" = Nested(back_populates="single_parent", default=None)
+        single_parent: "Node | None" = Relationship()
+
+    top = Node({"children": [{"single": {}}]}, Storage())
+    (root,) = top.children
+    descendant = root.single
+    other = Node({}, top.storage)
+    other.children.append(descendant)
+    before = top.dict()
+
+    with pytest.raises(RelationError, match="cycle"):
+        root.parents = [other, descendant]
+
+    assert top.dict() == before
+    assert root.parents == [top]
+    assert other.children == [descendant]
+    assert descendant.parents == [other]
+    assert descendant.single_parent is root
 
 
 @pytest.mark.parametrize("kind", [Nested, KeyNested])
