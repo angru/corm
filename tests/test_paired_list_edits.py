@@ -237,3 +237,21 @@ def test_fresh_reads_follow_same_size_replacement_and_reverse_reorder(models):
     assert second.owners == [one, two]
     second.owners.reverse()
     assert second.owners == [two, one]
+
+
+def test_reverse_snapshot_refreshes_after_last_relation_is_replaced(models):
+    Target, Owner, _ = models
+    storage = Storage()
+    target = Target({"id": 1}, storage)
+    first, second, third = [Owner({"targets": []}, storage) for _ in range(3)]
+    target.owners = [first]
+    snapshot = target.owners
+
+    target.owners = []
+    target.owners = [second]
+    assert snapshot == [first]
+
+    snapshot.append(third)
+
+    assert snapshot == target.owners == [second, third]
+    assert first.targets == []
