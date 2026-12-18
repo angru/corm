@@ -29,6 +29,25 @@ def test_nested():
     assert john.address.street == "kirova"
 
 
+def test_optional_nested_list():
+    class Child(Entity):
+        name: str
+
+    class Parent(Entity):
+        children: list[Child] | None = Nested(default=None)
+
+    for data in ({"children": None}, {}):
+        parent = Parent(data, Storage())
+        assert parent.children is None
+        assert parent.dict() == {"children": None}
+        assert parent.dict(strip_none=True) == {}
+
+    parent = Parent({"children": []}, Storage())
+    assert parent.children == []
+    assert parent.dict() == {"children": []}
+    assert parent.dict(strip_none=True) == {"children": []}
+
+
 def test_self_related():
     class Item(Entity):
         id: int = Field(pk=True)

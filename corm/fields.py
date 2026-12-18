@@ -849,6 +849,9 @@ class Nested(_EntityRelationField, _OwningRelationField):
         value = super().load(data, instance)
         storage = instance.storage
 
+        if value is None and self.back_populates is None:
+            return None
+
         if self.many:
             items = (self.entity_type(data=item, storage=storage) for item in value)
             if self.back_populates is None:
