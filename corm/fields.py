@@ -132,7 +132,7 @@ class DefaultKeyManager(KeyManager):
         return data
 
     def prepare_to_set(self, entity: "Entity | None") -> t.Any:
-        if entity:
+        if entity is not None:
             return getattr(entity, self.field.name)
 
     def rewrite_key(self, record: t.Any, new_key: Hashable) -> Hashable:
@@ -267,16 +267,7 @@ class _UnpairedKeyList(list["Entity"]):
     def append(self, target):
         field, owner = self._field, self._owner
         field._check_writable(owner)
-        if not isinstance(target, field.entity_type):
-            raise RelationError(f"Expected {field.entity_type.__name__} for {field}")
-        if target.storage is not owner.storage:
-            raise RelationError(
-                f"Related entities for {field} must use the same storage"
-            )
-        record = field.key_manager.prepare_to_set(target)
-        key = field.key_manager.get(record)
-        if owner.storage.get(field.related_entity_field, key) is not target:
-            raise RelationError(f"Expected a stored target for {field}")
+        record = field._prepare_target(owner, target)
         records = [*(owner._data.get(field.origin) or ()), record]
         if field.back_relation:
             _apply_relation(
@@ -1185,9 +1176,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
     @property
     def entity_type(self):
         key_field = self.related_entity_field
-        if self.back_populates is None:
-            return key_field.owner
-        if self._entity_type is None:
+        if self.back_populates is None or self._entity_type is None:
             return key_field._declaring_owner
 
         # Subclasses can share a key descriptor but have different reverse fields.
@@ -1199,7 +1188,15 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
         return target
 
     def _prepare_target(self, owner, target):
-        super()._prepare_target(owner, target)
+        if self.back_populates is not None:
+            super()._prepare_target(owner, target)
+        else:
+            if not isinstance(target, self.entity_type):
+                raise RelationError(f"Expected {self.entity_type.__name__} for {self}")
+            if target.storage is not owner.storage:
+                raise RelationError(
+                    f"Related entities for {self} must use the same storage"
+                )
         data = self.key_manager.prepare_to_set(target)
         if data is None and not self.many:
             raise RelationError(f"Expected a non-null key for {self}")
@@ -1355,7 +1352,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
             if self.back_relation:
                 related_entities = list(related_entities)
             new_data = [
-                self.key_manager.prepare_to_set(entity) for entity in related_entities
+                self._prepare_target(instance, entity) for entity in related_entities
             ]
 
             if self.back_relation:
@@ -1382,10 +1379,16 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
                     )
 
         else:
+            related = t.cast("Entity | None", value)
+            new_data = (
+                self.key_manager.prepare_to_set(None)
+                if related is None
+                else self._prepare_target(instance, related)
+            )
             if self.back_relation:
                 old_related_entity = getattr(instance, self.name)
 
-                if old_related_entity:
+                if old_related_entity is not None:
                     _apply_relation(
                         self,
                         instance.storage.remove_relation,
@@ -1394,14 +1397,11 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
                         relation_type=self.back_relation,
                     )
 
-            related = t.cast("Entity | None", value)
-            new_data = self.key_manager.prepare_to_set(related)
-
-            if self.back_relation:
+            if self.back_relation and related is not None:
                 _apply_relation(
                     self,
                     instance.storage.make_relation,
-                    from_=t.cast("Entity", related),
+                    from_=related,
                     to_=instance,
                     relation_type=self.back_relation,
                 )
