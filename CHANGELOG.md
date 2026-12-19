@@ -5,6 +5,27 @@ All notable changes to corm are documented here. The format follows
 
 ## Unreleased
 
+## 0.2.1
+
+### Changed
+
+- Assigning or replacing the targets of an unpaired `KeyNested` field now raises
+  `RelationError` for an entity from another `Storage` or of the wrong type, as
+  `append()` already did. Code that relied on the silent key copy must load the
+  target into the same storage.
+- Moving an entity into its own branch of a paired `Nested` tree now raises
+  `RelationError`.
+
+### Fixed
+
+- Keep reverse relations in step when a key is written directly to the field
+  that is the `origin` of a paired `KeyNested`.
+- Prevent cycles that silently dropped a branch from the exported document.
+- Do not turn falsy entities into `None` in `KeyNested` writes, and keep
+  `append()` of a base entity working after a subclass is declared.
+- Release empty relation entries after the last link is removed.
+- Preserve `null` when loading an unpaired nested list.
+
 ## 0.2.0
 
 ### Added
