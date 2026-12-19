@@ -493,6 +493,17 @@ class Field:
         ):
             instance.storage._set_primary_key(instance, self, value)
         else:
+            for field in instance._paired_fields:
+                if isinstance(field, KeyNested) and field.origin == self.origin:
+                    field._check_writable(instance)
+                    if field.many and value is not None:
+                        value = list(value)
+                    for item in field._items(value):
+                        field._lookup_target(
+                            instance.storage, field.key_manager.get(item)
+                        )
+                    field._replace_paired_data(instance, value)
+                    return
             instance._data[t.cast(str, self.origin)] = value
 
     def _check_writable(self, instance: "Entity") -> None:

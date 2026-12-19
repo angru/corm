@@ -7,11 +7,59 @@ from corm import (
     KeyManager,
     KeyNested,
     Nested,
+    ReadOnlyFieldError,
     RelationError,
     Relationship,
     RelationType,
     Storage,
 )
+
+
+@pytest.mark.parametrize(
+    ("id_mode", "assignee_mode"),
+    [
+        (AccessMode.ALL, AccessMode.GET_SET_LOAD),
+        (AccessMode.GET_LOAD_DUMP, AccessMode.GET_SET_LOAD),
+        (AccessMode.ALL, AccessMode.GET_LOAD),
+    ],
+    ids=["writable", "read-only-id", "read-only-assignee"],
+)
+def test_paired_key_assignment_through_raw_id(id_mode, assignee_mode):
+    class User(Entity):
+        id: int = Field(pk=True)
+        tasks: list["Task"] = Relationship()
+
+    class Task(Entity):
+        assignee_id: int = Field(mode=id_mode)
+        assignee: User = KeyNested(
+            User.id, origin="assignee_id", back_populates="tasks", mode=assignee_mode
+        )
+
+    storage = Storage()
+    first = User({"id": 1}, storage)
+    second = User({"id": 2}, storage)
+    task = Task({"assignee_id": 1}, storage)
+    assert task.assignee is first
+    assert first.tasks == [task]
+    assert second.tasks == []
+
+    if not id_mode & AccessMode.SET or not assignee_mode & AccessMode.SET:
+        with pytest.raises(ReadOnlyFieldError):
+            task.assignee_id = 2
+        assert task.assignee_id == 1
+        assert task.assignee is first
+        assert first.tasks == [task]
+        assert second.tasks == []
+        assert task.dict() == {"assignee_id": 1}
+        return
+
+    task.assignee_id = 2
+
+    assert task.assignee_id == 2
+    assert task.assignee is second
+    assert first.tasks == []
+    assert second.tasks == [task]
+    assert task.dict() == {"assignee_id": 2}
 
 
 @pytest.fixture(params=[Nested, KeyNested], ids=["nested", "key-nested"])
