@@ -3,6 +3,7 @@ import sys
 import typing as t
 from collections import ChainMap
 from collections.abc import Iterable
+from functools import cached_property
 from inspect import CO_OPTIMIZED, getattr_static
 
 from corm import constants, registry
@@ -112,7 +113,8 @@ class EntityMeta(type):
                 elif (
                     not attr_name.startswith("_")
                     and not isinstance(
-                        attr_value, (property, classmethod, staticmethod)
+                        attr_value,
+                        (property, cached_property, classmethod, staticmethod),
                     )
                     and not callable(attr_value)
                 ):
