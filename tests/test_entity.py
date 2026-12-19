@@ -1,3 +1,4 @@
+from functools import cached_property
 from typing import ClassVar
 
 import pytest
@@ -93,6 +94,26 @@ def test_class_var_stays_on_the_class():
 
     assert Member.kind == member.kind == "member"
     assert data == member.dict() == {"name": "Amina"}
+
+
+def test_cached_property_is_not_a_field():
+    class Item(Entity):
+        value: int
+        _calls = 0
+
+        @cached_property
+        def doubled(self) -> int:
+            self._calls += 1
+            return self.value * 2
+
+    item = Item({"value": 3}, Storage())
+
+    assert item._calls == 0
+    assert item.doubled == 6
+    assert item.doubled == 6
+    assert item._calls == 1
+    assert "doubled" not in Item.__fields__
+    assert item.dict() == {"value": 3}
 
 
 def test_origin_destination_setting():
