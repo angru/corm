@@ -646,6 +646,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#021" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.2.1
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.2.1">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#020" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -669,7 +708,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed" class="md-nav__link">
+  <a href="#changed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -680,7 +719,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -758,7 +797,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -797,7 +836,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed_1" class="md-nav__link">
+  <a href="#changed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -836,7 +875,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed_2" class="md-nav__link">
+  <a href="#changed_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -869,7 +908,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_2" class="md-nav__link">
+  <a href="#fixed_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -930,6 +969,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#021" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.2.1
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.2.1">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#020" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -953,7 +1031,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed" class="md-nav__link">
+  <a href="#changed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -964,7 +1042,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1042,7 +1120,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1081,7 +1159,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed_1" class="md-nav__link">
+  <a href="#changed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -1120,7 +1198,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed_2" class="md-nav__link">
+  <a href="#changed_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -1153,7 +1231,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_2" class="md-nav__link">
+  <a href="#fixed_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1192,6 +1270,26 @@
 <p>All notable changes to corm are documented here. The format follows
 <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>.</p>
 <h2 id="unreleased">Unreleased</h2>
+<h2 id="021">0.2.1</h2>
+<h3 id="changed">Changed</h3>
+<ul>
+<li>Assigning or replacing the targets of an unpaired <code>KeyNested</code> field now raises
+  <code>RelationError</code> for an entity from another <code>Storage</code> or of the wrong type, as
+  <code>append()</code> already did. Code that relied on the silent key copy must load the
+  target into the same storage.</li>
+<li>Moving an entity into its own branch of a paired <code>Nested</code> tree now raises
+  <code>RelationError</code>.</li>
+</ul>
+<h3 id="fixed">Fixed</h3>
+<ul>
+<li>Keep reverse relations in step when a key is written directly to the field
+  that is the <code>origin</code> of a paired <code>KeyNested</code>.</li>
+<li>Prevent cycles that silently dropped a branch from the exported document.</li>
+<li>Do not turn falsy entities into <code>None</code> in <code>KeyNested</code> writes, and keep
+  <code>append()</code> of a base entity working after a subclass is declared.</li>
+<li>Release empty relation entries after the last link is removed.</li>
+<li>Preserve <code>null</code> when loading an unpaired nested list.</li>
+</ul>
 <h2 id="020">0.2.0</h2>
 <h3 id="added">Added</h3>
 <ul>
@@ -1201,13 +1299,13 @@
   the list's membership unchanged, and edits to the listed objects remain visible.</li>
 <li>Add a <code>Storage</code> entity snapshot method.</li>
 </ul>
-<h3 id="changed">Changed</h3>
+<h3 id="changed_1">Changed</h3>
 <ul>
 <li>The base <code>Entity</code> uses slots. Direct subclasses can declare <code>__slots__ = ()</code>
   to omit the instance <code>__dict__</code> while retaining support for weak references.</li>
 <li>Appending to a <code>KeyNested</code> list no longer copies the key list a second time.</li>
 </ul>
-<h3 id="fixed">Fixed</h3>
+<h3 id="fixed_1">Fixed</h3>
 <ul>
 <li>Resolve zero-length <code>KeyNested</code> targets and relation sources that are
   unhashable.</li>
@@ -1250,7 +1348,7 @@ release audit verified the following public contracts:</p>
 <li>Add document-scoped <code>Storage.rekey</code> to rewrite a primary key and its loaded
   document references. (<a href="https://github.com/angru/corm/issues/9">#9</a>)</li>
 </ul>
-<h3 id="fixed_1">Fixed</h3>
+<h3 id="fixed_2">Fixed</h3>
 <ul>
 <li>Persist appends to unpaired <code>KeyNested</code> lists while preserving existing raw
   records and unresolved references. (<a href="https://github.com/angru/corm/issues/75">#75</a>)</li>
@@ -1263,7 +1361,7 @@ release audit verified the following public contracts:</p>
 <li>Add runnable recipes for request-scoped storage, copying and renumbering a
   document, and transforming input and output with FastAPI or cattrs.</li>
 </ul>
-<h3 id="changed_1">Changed</h3>
+<h3 id="changed_2">Changed</h3>
 <ul>
 <li>Allocate paired-list revision counters on the first edit. On CPython 3.14.5,
   retained Python allocations fell by 13.9% in the read benchmark and 2.2% in
@@ -1286,7 +1384,7 @@ release audit verified the following public contracts:</p>
   traversal. (<a href="https://github.com/angru/corm/pull/35">#35</a>,
   <a href="https://github.com/angru/corm/pull/36">#36</a>)</li>
 </ul>
-<h3 id="changed_2">Changed</h3>
+<h3 id="changed_3">Changed</h3>
 <ul>
 <li>Require Python 3.11 or newer and test on Python 3.11 through 3.15. Use uv,
   Ruff, and pre-commit for development.
@@ -1309,7 +1407,7 @@ release audit verified the following public contracts:</p>
 <li>Remove the unused <code>corm.hooks</code> module.
   (<a href="https://github.com/angru/corm/pull/27">#27</a>)</li>
 </ul>
-<h3 id="fixed_2">Fixed</h3>
+<h3 id="fixed_3">Fixed</h3>
 <ul>
 <li>Preserve nested entity data when exporting dictionaries. Fix field inference
   and relationship reassignment, and reject duplicate keys before loading
