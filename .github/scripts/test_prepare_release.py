@@ -1,5 +1,20 @@
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from prepare_release import release_notes
+
+SCRIPT = Path(__file__).with_name("prepare_release.py").resolve()
+
+
+def run_prepare_release(*args):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
 
 @pytest.fixture
@@ -7,6 +22,42 @@ def release_checkout(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.0.4"\n')
     return tmp_path
+
+
+def test_cli_help(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = run_prepare_release("--help")
+
+    assert result.returncode == 0
+    assert "usage:" in result.stdout
+    assert "tag" in result.stdout
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        ((), "the following arguments are required: tag"),
+        (("v0.0.4", "extra"), "unrecognized arguments: extra"),
+    ],
+)
+def test_cli_rejects_wrong_number_of_arguments(args, message, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = run_prepare_release(*args)
+
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "usage:" in result.stderr
+    assert message in result.stderr
+
+
+def test_cli_prints_release_notes(release_checkout):
+    (release_checkout / "CHANGELOG.md").write_text("## 0.0.4\n\n- A bug.\n")
+    result = run_prepare_release("v0.0.4")
+
+    assert result.returncode == 0
+    assert result.stdout == "- A bug.\n"
+    assert result.stderr == ""
 
 
 @pytest.mark.parametrize(
@@ -31,6 +82,21 @@ def test_accepts_closing_hashes_in_release_heading(release_checkout, closing):
     (release_checkout / "CHANGELOG.md").write_text(f"## 0.0.4{closing}\n\n{notes}\n")
 
     assert release_notes("v0.0.4") == notes
+
+
+@pytest.mark.parametrize(
+    "first_notes, second_notes",
+    [("- A bug.\n", ""), ("", "- A bug.\n")],
+)
+def test_rejects_duplicate_release_headings(
+    release_checkout, first_notes, second_notes
+):
+    (release_checkout / "CHANGELOG.md").write_text(
+        f"## 0.0.4\n\n{first_notes}\n## 0.0.4 ##\n\n{second_notes}"
+    )
+
+    with pytest.raises(SystemExit, match=r"duplicate '## 0\.0\.4' sections"):
+        release_notes("v0.0.4")
 
 
 @pytest.mark.parametrize("marker, other", [("`", "~"), ("~", "`")])
@@ -85,9 +151,7 @@ def test_unmatched_backtick_does_not_hide_html_comment(release_checkout):
 
 
 def test_escaped_backtick_does_not_hide_html_comment(release_checkout):
-    notes = (
-        "- Escaped \\`\n<!--\nA plain ` in the comment\n## 0.0.3\n-->\n- More notes"
-    )
+    notes = "- Escaped \\`\n<!--\nA plain ` in the comment\n## 0.0.3\n-->\n- More notes"
     (release_checkout / "CHANGELOG.md").write_text(
         f"## 0.0.4\n\n{notes}\n\n## 0.0.3\n\nOlder release\n"
     )

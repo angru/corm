@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "corm"
-version = "0.1.0"
+version = "0.2.1"
 description = "Relationships between data structures"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -55,7 +55,7 @@ docs = [
 lint = [
     "mypy>=1.19.1",
     "pre-commit>=4.7.0",
-    "ruff==0.17.6",
+    "ruff==0.17.7",
 ]
 test = [
     "pytest>=9.2.0",

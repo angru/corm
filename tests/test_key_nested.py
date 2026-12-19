@@ -4,9 +4,11 @@ import pytest
 
 from corm import (
     Entity,
+    EntityNotFoundError,
     Field,
     KeyManager,
     KeyNested,
+    RelationError,
     Relationship,
     RelationType,
     Storage,
@@ -53,6 +55,32 @@ def test_nested_key():
 
     with pytest.raises(ValueError):
         holder.entities
+
+
+def test_nested_key_resolves_zero_length_entity():
+    class Target(Entity):
+        id: int = Field(pk=True)
+
+        def __len__(self) -> int:
+            return 0
+
+    class Holder(Entity):
+        target: Target = KeyNested(Target.id)
+        targets: list[Target] = KeyNested(Target.id, many=True)
+
+    storage = Storage()
+    target = Target({"id": 1}, storage)
+    holder = Holder({"target": 1, "targets": [1]}, storage)
+
+    assert holder.target is target
+    (resolved_target,) = holder.targets
+    assert resolved_target is target
+
+    missing = Holder({"target": 2, "targets": [1, 2]}, storage)
+    with pytest.raises(EntityNotFoundError, match=r"=2 in storage"):
+        missing.target
+    with pytest.raises(EntityNotFoundError, match=r"=2 in storage"):
+        missing.targets
 
 
 def test_make_back_relationship():
@@ -235,6 +263,31 @@ def test_change_values():
             }
         ],
     }
+
+
+@pytest.mark.parametrize("required", [True, False])
+def test_many_assignment_removes_pending_back_relations(required):
+    class Target(Entity):
+        id: int = Field(pk=True)
+        owners: list["Owner"] = Relationship()
+
+    class Owner(Entity):
+        targets: list[Target] = KeyNested(
+            Target.id, back_relation=True, required=required
+        )
+
+    storage = Storage()
+    old_target = Target({"id": 1}, storage)
+    new_target = Target({"id": 3}, storage)
+    owner = Owner({"targets": [1, 2]}, storage)
+
+    owner.targets = [new_target]
+    delayed_target = Target({"id": 2}, storage)
+
+    assert owner.targets == [new_target]
+    assert old_target.owners == []
+    assert delayed_target.owners == []
+    assert new_target.owners == [owner]
 
 
 def test_failed_many_assignment_preserves_back_relations():
@@ -456,3 +509,91 @@ def test_legacy_unpaired_append_updates_reverse_and_rejects_duplicate():
     assert view == [target]
     pending = Target({"id": 9}, storage)
     assert pending.owners == [owner]
+
+
+@pytest.mark.parametrize("back_relation", [False, True])
+def test_unpaired_writes_reject_invalid_targets_without_changes(back_relation):
+    class Target(Entity):
+        id: int = Field(pk=True)
+        owners: list["Owner"] = Relationship()
+
+    class Owner(Entity):
+        target: Target = KeyNested(Target.id, back_relation=back_relation)
+        targets: list[Target] = KeyNested(Target.id, back_relation=back_relation)
+
+    storage = Storage()
+    old_target, old_list_target, local, valid, stale = [
+        Target({"id": key}, storage) for key in range(1, 6)
+    ]
+    foreign = Target({"id": 3}, Storage())
+    stale._data["id"] = 3
+    owner = Owner({"target": 1, "targets": [2]}, storage)
+    view = owner.targets
+
+    for invalid in (object(), foreign, stale):
+        with pytest.raises(RelationError):
+            owner.target = invalid
+        with pytest.raises(RelationError):
+            owner.targets = [valid, invalid]
+        with pytest.raises(RelationError):
+            view.append(invalid)
+
+        assert owner.dict() == {"target": 1, "targets": [2]}
+        assert owner.target is old_target
+        assert owner.targets == view == [old_list_target]
+        expected = [owner] if back_relation else []
+        assert old_target.owners == old_list_target.owners == expected
+        assert local.owners == valid.owners == stale.owners == foreign.owners == []
+
+
+def test_unpaired_writes_store_zero_length_entities():
+    class Target(Entity):
+        id: int = Field(pk=True)
+        owners: list["Owner"] = Relationship()
+
+        def __len__(self):
+            return 0
+
+    class Owner(Entity):
+        target: Target | None = KeyNested(Target.id, back_relation=True)
+        targets: list[Target] = KeyNested(Target.id, back_relation=True)
+
+    storage = Storage()
+    first, second, third = [Target({"id": key}, storage) for key in range(1, 4)]
+    owner = Owner({"target": 1, "targets": []}, storage)
+
+    owner.target = second
+    assert owner.target is second
+    assert first.owners == []
+    assert second.owners == [owner]
+
+    owner.targets = [first]
+    owner.targets.append(third)
+    assert owner.dict() == {"target": 2, "targets": [1, 3]}
+    assert owner.targets == [first, third]
+    assert first.owners == third.owners == [owner]
+
+    owner.target = None
+    assert owner.target is None
+    assert second.owners == []
+
+
+def test_unpaired_append_accepts_base_entity_after_subclass_declaration():
+    class Target(Entity):
+        id: int = Field(pk=True)
+
+    class Owner(Entity):
+        targets: list[Target] = KeyNested(Target.id)
+
+    class SubTarget(Target):
+        pass
+
+    storage = Storage()
+    target = Target({"id": 1}, storage)
+    subtarget = SubTarget({"id": 2}, storage)
+    owner = Owner({"targets": []}, storage)
+
+    owner.targets.append(target)
+    owner.targets.append(subtarget)
+    assert owner.dict() == {"targets": [1, 2]}
+    assert owner.targets == [target, subtarget]

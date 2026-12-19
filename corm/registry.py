@@ -23,9 +23,10 @@ def get(name: str) -> type["Entity"]:
         for full_name, entity_class in _registry.items()
         if entity_class.__name__ == name
     }
-    if len(matches) == 1:
-        return next(iter(matches.values()))
     if matches:
+        first_match = next(iter(matches.values()))
+        if all(entity_class is first_match for entity_class in matches.values()):
+            return first_match
         raise RegistryError(
             f"Ambiguous entity name {name!r}; use one of: {', '.join(sorted(matches))}"
         )

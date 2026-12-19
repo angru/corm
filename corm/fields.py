@@ -3,6 +3,7 @@ import sys
 import typing as t
 import warnings
 from collections.abc import Hashable, Iterable
+from copy import deepcopy
 from types import EllipsisType, NoneType, UnionType
 from weakref import getweakrefcount
 
@@ -63,6 +64,13 @@ def _annotation_parts(annotation):
                 match _annotation_name(alias):
                     case "Optional" | "typing.Optional":
                         return _annotation_parts(item)
+                    case "Union" | "typing.Union":
+                        match item:
+                            case ast.Tuple(
+                                elts=[ast.Constant(value=None), target]
+                                | [target, ast.Constant(value=None)]
+                            ):
+                                return _annotation_parts(target)
                     case "list" | "List" | "typing.List":
                         return item, True
             case _:
@@ -93,6 +101,8 @@ def _annotation_entity_type(target):
 
 def proxy_factory(value: t.Any) -> t.Callable[[], t.Any]:
     def proxy():
+        if isinstance(value, (list, dict)):
+            return deepcopy(value)
         return value
 
     return proxy
@@ -122,7 +132,7 @@ class DefaultKeyManager(KeyManager):
         return data
 
     def prepare_to_set(self, entity: "Entity | None") -> t.Any:
-        if entity:
+        if entity is not None:
             return getattr(entity, self.field.name)
 
     def rewrite_key(self, record: t.Any, new_key: Hashable) -> Hashable:
@@ -191,6 +201,8 @@ class RelationshipList(list["Entity"]):
         super().append(entity)
 
     def extend(self, entities: Iterable["Entity"]) -> None:
+        if entities is self:
+            entities = self.copy()
         for entity in entities:
             self.append(entity)
 
@@ -255,16 +267,7 @@ class _UnpairedKeyList(list["Entity"]):
     def append(self, target):
         field, owner = self._field, self._owner
         field._check_writable(owner)
-        if not isinstance(target, field.entity_type):
-            raise RelationError(f"Expected {field.entity_type.__name__} for {field}")
-        if target.storage is not owner.storage:
-            raise RelationError(
-                f"Related entities for {field} must use the same storage"
-            )
-        record = field.key_manager.prepare_to_set(target)
-        key = field.key_manager.get(record)
-        if owner.storage.get(field.related_entity_field, key) is not target:
-            raise RelationError(f"Expected a stored target for {field}")
+        record = field._prepare_target(owner, target)
         records = [*(owner._data.get(field.origin) or ()), record]
         if field.back_relation:
             _apply_relation(
@@ -467,18 +470,31 @@ class Field:
         self.default = default
 
     def __get__(self, instance: "Entity", owner) -> t.Any:
-        if instance:
+        if instance is not None:
             return instance._data.get(t.cast(str, self.origin))
         else:
             return self
 
     def __set__(self, instance: "Entity", value: t.Any) -> None:
-        if not instance:
+        if instance is None:
             raise ReadOnlyFieldError(f"Not able to change {self} on class")
         self._check_writable(instance)
-        if self.pk:
+        if self.pk or any(
+            field.origin == self.origin for field in instance.__pk_fields__ or ()
+        ):
             instance.storage._set_primary_key(instance, self, value)
         else:
+            for field in instance._paired_fields:
+                if isinstance(field, KeyNested) and field.origin == self.origin:
+                    field._check_writable(instance)
+                    if field.many and value is not None:
+                        value = list(value)
+                    for item in field._items(value):
+                        field._lookup_target(
+                            instance.storage, field.key_manager.get(item)
+                        )
+                    field._replace_paired_data(instance, value)
+                    return
             instance._data[t.cast(str, self.origin)] = value
 
     def _check_writable(self, instance: "Entity") -> None:
@@ -717,6 +733,30 @@ class _OwningRelationField(_RelationField):
     def _remove_paired_item(self, owner, target):
         self._unlink(owner, self._source_for_target(target))
 
+    def _check_nested_cycle(self, owner, sources):
+        if not isinstance(self, Nested) or not sources:
+            return
+
+        targets = {id(source) for source in sources}
+        pending = [owner]
+        seen = set()
+        while pending:
+            ancestor = pending.pop()
+            if id(ancestor) in targets:
+                raise RelationError(f"Cannot create a cycle for {self}")
+            if id(ancestor) in seen:
+                continue
+            seen.add(id(ancestor))
+            for field in ancestor.__fields__.values():
+                if isinstance(field, Relationship) and isinstance(
+                    nested := field._owning_field, Nested
+                ):
+                    pending.extend(
+                        owner.storage.get_related_entities(
+                            ancestor, nested._declaring_owner, nested
+                        )
+                    )
+
     def _replace_paired_data(self, owner, data, *, loading=False):
         relationship = self._resolve_pair()
         if not loading:
@@ -729,6 +769,7 @@ class _OwningRelationField(_RelationField):
             raise RelationError(f"Duplicate entities for {self}")
 
         added = [source for source in sources if source not in old_sources]
+        self._check_nested_cycle(owner, added)
         storage = owner.storage
         if not relationship.many:
             moves = []
@@ -780,6 +821,7 @@ class _OwningRelationField(_RelationField):
         bucket = storage._get_relation_bucket(source, self._declaring_owner, self)
         if _relation_key(owner) in bucket:
             raise RelationError(f"Duplicate entities for {self}")
+        self._check_nested_cycle(owner, (source,))
         if not relationship.many:
             old_owner = next(iter(bucket.values()), None)
             if old_owner is not None:
@@ -835,6 +877,9 @@ class Nested(_EntityRelationField, _OwningRelationField):
         value = super().load(data, instance)
         storage = instance.storage
 
+        if value is None and self.back_populates is None:
+            return None
+
         if self.many:
             items = (self.entity_type(data=item, storage=storage) for item in value)
             if self.back_populates is None:
@@ -863,7 +908,7 @@ class Nested(_EntityRelationField, _OwningRelationField):
         return value
 
     def __get__(self, instance: "Entity", owner):
-        if instance and self.many and self.back_populates is not None:
+        if instance is not None and self.many and self.back_populates is not None:
             return _PairedList._get(self, instance)
         return super().__get__(instance, owner)
 
@@ -877,7 +922,7 @@ class Nested(_EntityRelationField, _OwningRelationField):
         instance: "Entity",
         value: "list[Entity] | Entity | None",
     ) -> None:
-        if not instance:
+        if instance is None:
             return super().__set__(instance, value)
         self._check_writable(instance)
 
@@ -894,7 +939,8 @@ class Nested(_EntityRelationField, _OwningRelationField):
         old_value = Field.__get__(self, instance, type(instance))
         if self.many:
             items = list(t.cast("list[Entity]", value))
-            old_value.clear()
+            if isinstance(old_value, NestedList):
+                old_value.clear()
 
             value = NestedList(
                 entity=instance,
@@ -980,7 +1026,7 @@ class Relationship(_EntityRelationField):
         )
 
     def __get__(self, instance: "Entity", owner):
-        if not instance:
+        if instance is None:
             return super().__get__(instance, owner)
 
         field = self._owning_field
@@ -1002,7 +1048,7 @@ class Relationship(_EntityRelationField):
         )
 
     def __set__(self, instance, value):
-        if not instance:
+        if instance is None:
             return super().__set__(instance, value)
         self._check_writable(instance)
 
@@ -1059,6 +1105,10 @@ class Relationship(_EntityRelationField):
         for owner in added + removed:
             self._check_paired_owner(target, owner)
         prepared = [(owner, field._prepare_target(owner, target)) for owner in added]
+        if self.many:
+            # Validate the whole reverse edit before unlinking any old owners.
+            for owner, item in prepared:
+                field._check_nested_cycle(owner, (item,))
 
         source = field._source_for_target(target)
         # A single reverse link is moved by the owning field when it attaches.
@@ -1126,9 +1176,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
     @property
     def entity_type(self):
         key_field = self.related_entity_field
-        if self.back_populates is None:
-            return key_field.owner
-        if self._entity_type is None:
+        if self.back_populates is None or self._entity_type is None:
             return key_field._declaring_owner
 
         # Subclasses can share a key descriptor but have different reverse fields.
@@ -1140,7 +1188,15 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
         return target
 
     def _prepare_target(self, owner, target):
-        super()._prepare_target(owner, target)
+        if self.back_populates is not None:
+            super()._prepare_target(owner, target)
+        else:
+            if not isinstance(target, self.entity_type):
+                raise RelationError(f"Expected {self.entity_type.__name__} for {self}")
+            if target.storage is not owner.storage:
+                raise RelationError(
+                    f"Related entities for {self} must use the same storage"
+                )
         data = self.key_manager.prepare_to_set(target)
         if data is None and not self.many:
             raise RelationError(f"Expected a non-null key for {self}")
@@ -1210,7 +1266,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
     def __get__(self, instance: "Entity", owner):
         data = super().__get__(instance, owner)
 
-        if not instance or data is None:
+        if instance is None or data is None:
             return data
 
         if self.many:
@@ -1221,7 +1277,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
             key = self.key_manager.get(data)
             entity = self._lookup_target(instance.storage, key)
 
-            if not entity and self.required:
+            if entity is None and self.required:
                 raise EntityNotFoundError(
                     f"{self}: Can't find {self.related_entity_field}={key} in storage"
                 )
@@ -1243,7 +1299,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
         for item in instance._data.get(self.origin) or ():
             key = self.key_manager.get(item)
             entity = self._lookup_target(instance.storage, key)
-            if entity:
+            if entity is not None:
                 result.append(entity)
             elif self.required:
                 raise EntityNotFoundError(
@@ -1280,7 +1336,7 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
         instance: "Entity",
         value: "Entity | list[Entity] | None",
     ) -> None:
-        if not instance:
+        if instance is None:
             return super().__set__(instance, value)
         self._check_writable(instance)
 
@@ -1296,15 +1352,19 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
             if self.back_relation:
                 related_entities = list(related_entities)
             new_data = [
-                self.key_manager.prepare_to_set(entity) for entity in related_entities
+                self._prepare_target(instance, entity) for entity in related_entities
             ]
 
             if self.back_relation:
-                for old_related_entity in getattr(instance, self.name):
+                storage = instance.storage
+                for item in super().__get__(instance, type(instance)) or ():
+                    key = self.key_manager.get(item)
                     _apply_relation(
                         self,
-                        instance.storage.remove_relation,
-                        from_=old_related_entity,
+                        storage.remove_relation,
+                        from_=storage._key_relation_source(
+                            self.related_entity_field, key
+                        ),
                         to_=instance,
                         relation_type=self.back_relation,
                     )
@@ -1312,17 +1372,23 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
                 for related_entity in related_entities:
                     _apply_relation(
                         self,
-                        instance.storage.make_relation,
+                        storage.make_relation,
                         from_=related_entity,
                         to_=instance,
                         relation_type=self.back_relation,
                     )
 
         else:
+            related = t.cast("Entity | None", value)
+            new_data = (
+                self.key_manager.prepare_to_set(None)
+                if related is None
+                else self._prepare_target(instance, related)
+            )
             if self.back_relation:
                 old_related_entity = getattr(instance, self.name)
 
-                if old_related_entity:
+                if old_related_entity is not None:
                     _apply_relation(
                         self,
                         instance.storage.remove_relation,
@@ -1331,14 +1397,11 @@ class KeyNested(_EntityRelationField, _OwningRelationField):
                         relation_type=self.back_relation,
                     )
 
-            related = t.cast("Entity | None", value)
-            new_data = self.key_manager.prepare_to_set(related)
-
-            if self.back_relation:
+            if self.back_relation and related is not None:
                 _apply_relation(
                     self,
                     instance.storage.make_relation,
-                    from_=t.cast("Entity", related),
+                    from_=related,
                     to_=instance,
                     relation_type=self.back_relation,
                 )

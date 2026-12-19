@@ -1,6 +1,10 @@
+import gc
+import weakref
+
 import pytest
 
 from corm import DuplicateKeyError, Entity, Field, Relationship, RelationType, Storage
+from corm.storage import EntityRef
 
 
 def test_add_by_primary_key():
@@ -28,6 +32,22 @@ def test_add_by_inherited_and_local_primary_keys():
 
     assert storage.get(User.id, 1) is member
     assert storage.get(Member.username, "john") is member
+
+
+def test_left_base_primary_key_takes_precedence():
+    class Left(Entity):
+        id: int = Field(pk=True)
+
+    class Right(Entity):
+        id: int = Field()
+
+    class Member(Left, Right):
+        pass
+
+    storage = Storage()
+    member = Member({"id": 1}, storage)
+
+    assert storage.get(Left.id, 1) is member
 
 
 def test_overridden_primary_key_is_not_indexed():
@@ -110,6 +130,39 @@ def test_change_one_of_two_primary_keys():
     assert storage.get(User.username, "john") is user
 
 
+@pytest.mark.parametrize("attribute", ["id", "alias"])
+def test_change_primary_keys_with_shared_origin(attribute):
+    class User(Entity):
+        id: int = Field(pk=True, origin="user_id")
+        alternate_id: int = Field(pk=True, origin="user_id")
+        alias: int = Field(origin="user_id")
+
+    class ExternalUser(User):
+        # Reserve a value in the second index only.
+        id: int = Field(origin="user_id")
+
+    storage = Storage()
+    data = {"user_id": 1}
+    user = User(data, storage)
+    other = ExternalUser({"user_id": 5}, storage)
+
+    setattr(user, attribute, 2)
+
+    assert user.id == user.alternate_id == user.alias == 2
+    for field in (User.id, User.alternate_id):
+        assert storage.get(field, 1) is None
+        assert storage.get(field, 2) is user
+
+    with pytest.raises(DuplicateKeyError):
+        setattr(user, attribute, 5)
+
+    assert data == {"user_id": 2}
+    assert storage.get(User.id, 2) is user
+    assert storage.get(User.alternate_id, 2) is user
+    assert storage.get(User.id, 5) is None
+    assert storage.get(User.alternate_id, 5) is other
+
+
 def test_read_missing_relation_does_not_modify_storage():
     class User(Entity):
         pass
@@ -183,6 +236,52 @@ def test_make_relation():
         Address,
         RelationType.RELATED,
     ) == [address1]
+
+
+def test_relations_from_unhashable_source():
+    class Source(Entity):
+        __hash__ = None
+
+    storage = Storage()
+    source = Source({}, storage)
+    first = Entity({}, storage)
+    second = Entity({}, storage)
+    related = RelationType.RELATED
+
+    assert storage.get_related_entities(source, Entity, related) == []
+    storage.make_relation(source, first, related)
+    storage.make_relation(source, second, related)
+    assert storage.get_related_entities(source, Entity, related) == [first, second]
+    assert storage.get_one_related_entity(source, Entity, related) is first
+
+    storage._reorder_relations(source, related, [second, first])
+    assert storage.get_related_entities(source, Entity, related) == [second, first]
+
+    storage.remove_relation(source, first, related)
+    assert storage.get_related_entities(source, Entity, related) == [second]
+    storage.remove_relations(source, Entity, related)
+    assert storage.get_one_related_entity(source, Entity, related) is None
+
+
+def test_register_unhashable_source_with_pending_relation():
+    class Source(Entity):
+        id: int = Field(pk=True)
+        __hash__ = None
+
+    storage = Storage()
+    target = Entity({}, storage)
+    related = RelationType.RELATED
+    ref = EntityRef(Source.id, 1)
+    storage.make_key_relation(Source.id, 1, related, target)
+    assert storage.get_one_related_entity(ref, Entity, related) is target
+
+    source = Source({"id": 1}, storage)
+
+    assert storage.get(Source.id, 1) is source
+    assert storage.get_related_entities(source, Entity, related) == [target]
+    assert storage.get_related_entities(ref, Entity, related) == []
+    storage.remove_relation(source, target, related)
+    assert storage.get_related_entities(source, Entity, related) == []
 
 
 def test_remove_relation():
@@ -296,6 +395,38 @@ def test_remove_relations():
     ) == [address3]
 
 
+def test_remove_last_relation_releases_entities():
+    class Member(Entity):
+        pass
+
+    class Manager(Member):
+        pass
+
+    storage = Storage()
+    team = Entity({}, storage)
+    member = Member({}, storage)
+    related = RelationType.RELATED
+    storage.make_relation(team, member, related)
+    refs = []
+
+    for _ in range(50):
+        source = Entity({}, storage)
+        target = Manager({}, storage)
+        refs.extend((weakref.ref(source), weakref.ref(target)))
+        storage.make_relation(source, target, related)
+        assert len(storage._relations) == 2
+        assert len(storage._relations[source]) == 3
+
+        storage.remove_relation(source, target, related)
+        assert len(storage._relations) == 1
+        assert source not in storage._relations
+        del source, target
+
+    gc.collect()
+    assert all(ref() is None for ref in refs)
+    assert storage.get_related_entities(team, Member, related) == [member]
+
+
 def test_remove_subclass_relations_from_all_lookups():
     class Member(Entity):
         pass
@@ -361,10 +492,21 @@ def test_remove_subclass_relations_from_all_lookups():
     assert storage.get_related_entities(team, Director, RelationType.PARENT) == [
         other_director,
     ]
+    assert {
+        entity_type
+        for entity_type, relation in storage._relations[team]
+        if relation == related
+    } == {Member, Contractor, Entity}
 
     storage.remove_relations(team, Member, related)
     assert storage.get_related_entities(team, Contractor, related) == []
     assert storage.get_related_entities(team, Entity, related) == []
+    assert all(
+        relation == RelationType.PARENT for _, relation in storage._relations[team]
+    )
+
+    storage.remove_relation(team, other_director, RelationType.PARENT)
+    assert not storage._relations
 
 
 @pytest.mark.parametrize("hashable", [False, True])

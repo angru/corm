@@ -1,6 +1,6 @@
 import pytest
 
-from corm import Entity, Field, Nested, Relationship, Storage
+from corm import AccessMode, Entity, Field, Nested, Relationship, Storage
 
 
 def test_nested():
@@ -27,6 +27,25 @@ def test_nested():
     )
 
     assert john.address.street == "kirova"
+
+
+def test_optional_nested_list():
+    class Child(Entity):
+        name: str
+
+    class Parent(Entity):
+        children: list[Child] | None = Nested(default=None)
+
+    for data in ({"children": None}, {}):
+        parent = Parent(data, Storage())
+        assert parent.children is None
+        assert parent.dict() == {"children": None}
+        assert parent.dict(strip_none=True) == {}
+
+    parent = Parent({"children": []}, Storage())
+    assert parent.children == []
+    assert parent.dict() == {"children": []}
+    assert parent.dict(strip_none=True) == {"children": []}
 
 
 def test_self_related():
@@ -147,6 +166,51 @@ def test_set_value_many():
             }
         ],
     }
+
+
+def test_nested_list_extend_itself(monkeypatch):
+    class Child(Entity):
+        name: str
+
+    class Parent(Entity):
+        children: list[Child] = Nested(Child, many=True)
+
+    parent = Parent({"children": [{"name": "first"}, {"name": "second"}]}, Storage())
+    children = parent.children
+    original = list(children)
+    append = children.append
+    appended = []
+
+    def bounded_append(child):
+        assert len(appended) < len(original), "extend appended too many items"
+        appended.append(child)
+        append(child)
+
+    monkeypatch.setattr(children, "append", bounded_append)
+    children.extend(children)
+
+    assert appended == original
+    assert children == original * 2
+    assert parent.dict() == {"children": [{"name": "first"}, {"name": "second"}] * 2}
+
+
+def test_set_value_many_without_load():
+    class Child(Entity):
+        name: str
+
+    class Parent(Entity):
+        children: list[Child] = Nested(
+            Child, many=True, mode=AccessMode.GET | AccessMode.SET
+        )
+
+    storage = Storage()
+    parent = Parent({}, storage)
+    child = Child({"name": "first"}, storage)
+
+    parent.children = [child]
+
+    assert parent.children == [child]
+    assert "children" not in parent.dict()
 
 
 def test_set_value_with_back_relationship():

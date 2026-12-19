@@ -84,7 +84,15 @@ def document():
 
 def test_rekey_document_and_pending():
     storage, root, user, group = document()
+    before = storage.get_entities(RekeyUser)
+    before_ids = sorted(map(id, before))
     storage.rekey(root, user, RekeyUser.id, 5)
+    after = storage.get_entities(RekeyUser)
+    assert after is not before
+    assert sorted(map(id, after)) == sorted(map(id, before)) == before_ids
+    assert sum(entity is user for entity in after) == 1
+    (snapshot_user,) = (entity for entity in before if entity is user)
+    assert snapshot_user.id == 5
     assert storage.get(RekeyUser.id, 1) is None
     assert storage.get(RekeyUser.id, 5) is root.users[0] is user
     assert group.lead is group.single is user

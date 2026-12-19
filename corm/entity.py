@@ -1,6 +1,9 @@
+import ast
 import sys
 import typing as t
+from collections import ChainMap
 from collections.abc import Iterable
+from inspect import CO_OPTIMIZED, getattr_static
 
 from corm import constants, registry
 from corm.fields import (
@@ -8,6 +11,8 @@ from corm.fields import (
     KeyNested,
     Nested,
     Relationship,
+    _annotation_expression,
+    _annotation_name,
     _OwningRelationField,
     _RelationField,
 )
@@ -33,18 +38,69 @@ else:
         return attrs.get("__annotations__") or {}
 
 
+def _is_class_var(annotation, names):
+    if annotation is t.ClassVar or t.get_origin(annotation) is t.ClassVar:
+        return True
+
+    # Inspect the outer name without evaluating forward references.
+    expression = _annotation_expression(annotation)
+    if isinstance(expression, ast.Subscript):
+        expression = expression.value
+    name = _annotation_name(expression)
+    if name is None:
+        return False
+
+    root, *members = name.split(".")
+    binding = names.get(root, ...)
+    if binding is ...:
+        return name in {"ClassVar", "typing.ClassVar"}
+    for member in members:
+        binding = getattr_static(binding, member, ...)
+    return binding is t.ClassVar or t.get_origin(binding) is t.ClassVar
+
+
 class EntityMeta(type):
     def __new__(mcs, name, bases, attrs: dict[str, t.Any]):
-        fields = {}
+        fields: dict[str, Field] = {}
 
         for base in bases:
             if issubclass(base, Entity) and base != Entity:
-                fields.update(base.__fields__)
+                for field_name, field in base.__fields__.items():
+                    previous = fields.get(field_name)
+                    owner = field._declaring_owner
+                    # A declaration overrides the field from its own ancestor.
+                    if (
+                        previous is None
+                        or previous._declaring_owner in owner.__mro__[1:]
+                    ):
+                        fields[field_name] = field
 
         annotations = _namespace_annotations(attrs)
 
         if bases:
+            module_name = attrs.get("__module__")
+            module = (
+                sys.modules.get(module_name) if isinstance(module_name, str) else None
+            )
+            module_globals = vars(module) if module is not None else {}
+            # A class defined in a function can use aliases from that function.
+            caller = sys._getframe(1)
+            local_names = (
+                caller.f_locals if caller.f_code.co_flags & CO_OPTIMIZED else {}
+            )
+            names = ChainMap(attrs, local_names, module_globals)
+            class_vars = {
+                attr_name
+                for attr_name, annotation in annotations.items()
+                if _is_class_var(annotation, names)
+            }
+            for attr_name in class_vars:
+                fields.pop(attr_name, None)
+
             for attr_name, attr_value in attrs.items():
+                if attr_name in class_vars:
+                    continue
+
                 if isinstance(attr_value, Field):
                     fields[attr_name] = attr_value
 
@@ -64,7 +120,11 @@ class EntityMeta(type):
 
             # A class can supply its own annotations mapping.
             for attr_name, _ in annotations.items():  # noqa: PERF102
-                if not attr_name.startswith("_") and attr_name not in fields:
+                if (
+                    not attr_name.startswith("_")
+                    and attr_name not in fields
+                    and attr_name not in class_vars
+                ):
                     fields[attr_name] = Field()
 
         attrs["__fields__"] = fields
@@ -148,6 +208,7 @@ class Entity(metaclass=EntityMeta):
     def dict(
         self, strip_none: bool = False, *, exclude: Iterable[str] = ()
     ) -> dict[str, t.Any]:
+        excluded_keys = {exclude} if isinstance(exclude, str) else set(exclude)
         data = self._data.copy()
 
         # Writable fields without a load or dump representation are transient.
@@ -166,10 +227,17 @@ class Entity(metaclass=EntityMeta):
             ):
                 data.pop(t.cast(str, field.origin), None)
 
+        for field in self.__fields__.values():
+            if field.mode & constants.AccessMode.DUMP:
+                data.pop(t.cast(str, field.origin), None)
+
         for name, field in self.__fields__.items():
             if field.mode & constants.AccessMode.DUMP:
+                destination = t.cast(str, field.destination)
+                if destination in excluded_keys:
+                    continue
+
                 value = getattr(self, name)
-                data.pop(t.cast(str, field.origin), None)
 
                 if strip_none and value is None:
                     continue
@@ -180,10 +248,8 @@ class Entity(metaclass=EntityMeta):
                     else:
                         value = value.dict(strip_none=strip_none)
 
-                data[t.cast(str, field.destination)] = value
+                data[destination] = value
 
-        if isinstance(exclude, str):
-            exclude = (exclude,)
-        for key in exclude:
+        for key in excluded_keys:
             data.pop(key, None)
         return data

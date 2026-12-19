@@ -41,7 +41,7 @@ def _relation_base_types(
 
 
 class _UnhashableRelation:
-    # Preserve equality-based membership for targets without a hash.
+    # Preserve equality-based membership for entities without a hash.
     def __init__(self, target: Entity | EntityRef):
         self.target = target
 
@@ -66,12 +66,23 @@ def _relation_key(target: _RelationTarget) -> Hashable:
     return key
 
 
+def _relation_source_key(source: _RelationTarget) -> Hashable:
+    if isinstance(source, EntityRef):
+        return source
+    try:
+        hash(source)
+    except TypeError:
+        return _UnhashableRelation(source)
+    return source
+
+
 class Storage:
     def __init__(self) -> None:
         self._entities: dict[EntityRef, Entity] = {}
         self._key_additions = 0
         self._key_moves = 0
-        self._relations: defaultdict[_RelationTarget, _RelationBuckets] = defaultdict(
+        self._relation_revision = 0
+        self._relations: defaultdict[Hashable, _RelationBuckets] = defaultdict(
             functools.partial(defaultdict, _RelationBucket)
         )
 
@@ -104,27 +115,34 @@ class Storage:
         self._key_additions += 1
         pending = self._relations.pop(key, None)
         if pending:
-            current = self._relations.get(entity)
+            source_key = _relation_source_key(entity)
+            current = self._relations.get(source_key)
             if current is None:
-                self._relations[entity] = pending
+                self._relations[source_key] = pending
             else:
+                self._relation_revision += 1
                 for relation, matches in pending.items():
                     bucket = current[relation]
                     for target_key, target in matches.items():
                         bucket.setdefault(target_key, target)
+                    bucket.revision = self._relation_revision
         self._entities[key] = entity
 
     def _set_primary_key(self, entity: Entity, field: Field, value: Hashable) -> None:
         origin = t.cast(str, field.origin)
-        old_key = EntityRef(field, getattr(entity, field.name))
-        if self._entities.get(old_key) is not entity:
-            entity._data[origin] = value
-            return
+        moves = []
+        for key_field in entity.__pk_fields__ or ():
+            if key_field.origin != origin:
+                continue
+            old_key = EntityRef(key_field, getattr(entity, key_field.name))
+            if self._entities.get(old_key) is not entity:
+                continue
+            new_key = self._check_primary_key(key_field, value, entity=entity)
+            if old_key != new_key:
+                moves.append((old_key, new_key))
 
-        new_key = self._check_primary_key(field, value, entity=entity)
-        move_key = old_key != new_key
         entity._data[origin] = value
-        if move_key:
+        for old_key, new_key in moves:
             self._key_moves += 1
             del self._entities[old_key]
             self._index_entity(new_key, entity)
@@ -150,6 +168,12 @@ class Storage:
         """Return a snapshot of indexed instances, including subclasses."""
         return list(self.iter_entities(entity_type))
 
+    def _key_relation_source(self, field: object, key: Hashable) -> Entity | EntityRef:
+        entity = self.get(field, key)
+        if entity is None:
+            return EntityRef(field, key)
+        return entity
+
     def make_key_relation(
         self,
         field_from: object,
@@ -157,14 +181,8 @@ class Storage:
         relation_type: Hashable,
         to: Entity,
     ) -> None:
-        entity: Entity | EntityRef | None = self.get(field_from, key_from)
-
-        if entity is None:
-            # if entity with that key is not present in storage yet
-            # we resolve it later
-            entity = EntityRef(field=field_from, key=key_from)
-
-        self.make_relation(from_=entity, to_=to, relation_type=relation_type)
+        source = self._key_relation_source(field_from, key_from)
+        self.make_relation(from_=source, to_=to, relation_type=relation_type)
 
     def make_relation(
         self,
@@ -173,7 +191,7 @@ class Storage:
         relation_type: Hashable,
     ) -> None:
         # TODO: probably weakref will be better
-        relations = self._relations[from_]
+        relations = self._relations[_relation_source_key(from_)]
         target_type = type(to_)
         matches = relations[target_type, relation_type]
         key = _relation_key(to_)
@@ -184,12 +202,14 @@ class Storage:
                 f"{_relation_endpoint(from_)} and {_relation_endpoint(to_)}"
             )
 
+        # Recreated buckets must not reuse a revision held by a list snapshot.
+        self._relation_revision += 1
         matches[key] = to_
-        matches.revision += 1
+        matches.revision = self._relation_revision
         for base in _relation_base_types(target_type):
             bucket = relations[base, relation_type]
             bucket[key] = to_
-            bucket.revision += 1
+            bucket.revision = self._relation_revision
 
     def _get_relation_bucket(
         self,
@@ -197,7 +217,11 @@ class Storage:
         related_entity_type: type[object],
         relation_type: Hashable,
     ) -> _RelationBucket:
-        relations = self._relations.get(entity) if entity is not None else None
+        relations = (
+            self._relations.get(_relation_source_key(entity))
+            if entity is not None
+            else None
+        )
         if relations is None:
             return _EMPTY_BUCKET
         return relations.get((related_entity_type, relation_type), _EMPTY_BUCKET)
@@ -208,14 +232,15 @@ class Storage:
         relation_type: Hashable,
         ordered_targets: Iterable[_RelationTarget],
     ) -> None:
-        relations = self._relations[entity]
+        relations = self._relations[_relation_source_key(entity)]
+        self._relation_revision += 1
         for target in ordered_targets:
             key = _relation_key(target)
             target_type = type(target)
             for entity_type in (target_type, *_relation_base_types(target_type)):
                 bucket = relations[entity_type, relation_type]
                 bucket[key] = bucket.pop(key)
-                bucket.revision += 1
+                bucket.revision = self._relation_revision
 
     def get_related_entities(
         self,
@@ -243,7 +268,8 @@ class Storage:
         relation_type: Hashable,
     ) -> None:
         target_type = type(to_)
-        relations = self._relations.get(from_)
+        source_key = _relation_source_key(from_)
+        relations = self._relations.get(source_key)
         matches = (
             relations.get((target_type, relation_type), _EMPTY_BUCKET)
             if relations
@@ -256,12 +282,16 @@ class Storage:
                 f"{_relation_endpoint(from_)} and {_relation_endpoint(to_)}"
             )
 
-        del matches[key]
-        matches.revision += 1
-        for base in _relation_base_types(target_type):
-            bucket = relations[base, relation_type]
+        self._relation_revision += 1
+        for entity_type in (target_type, *_relation_base_types(target_type)):
+            bucket_key = (entity_type, relation_type)
+            bucket = relations[bucket_key]
             del bucket[key]
-            bucket.revision += 1
+            bucket.revision = self._relation_revision
+            if not bucket:
+                del relations[bucket_key]
+        if not relations:
+            del self._relations[source_key]
 
     def remove_relations(
         self,

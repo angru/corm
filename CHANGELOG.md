@@ -5,17 +5,61 @@ All notable changes to corm are documented here. The format follows
 
 ## Unreleased
 
+## 0.2.1
+
+### Changed
+
+- Assigning or replacing the targets of an unpaired `KeyNested` field now raises
+  `RelationError` for an entity from another `Storage` or of the wrong type, as
+  `append()` already did. Code that relied on the silent key copy must load the
+  target into the same storage.
+- Moving an entity into its own branch of a paired `Nested` tree now raises
+  `RelationError`.
+
+### Fixed
+
+- Keep reverse relations in step when a key is written directly to the field
+  that is the `origin` of a paired `KeyNested`.
+- Prevent cycles that silently dropped a branch from the exported document.
+- Do not turn falsy entities into `None` in `KeyNested` writes, and keep
+  `append()` of a base entity working after a subclass is declared.
+- Release empty relation entries after the last link is removed.
+- Preserve `null` when loading an unpaired nested list.
+
+## 0.2.0
+
 ### Added
 
 - Add `Storage.get_entities()` to return a new list of entities of the requested
   type from the primary-key index, including subclasses. The list contains
   each object once by identity, in unspecified order. Later additions leave
   the list's membership unchanged, and edits to the listed objects remain visible.
+- Add a `Storage` entity snapshot method.
 
 ### Changed
 
 - The base `Entity` uses slots. Direct subclasses can declare `__slots__ = ()`
   to omit the instance `__dict__` while retaining support for weak references.
+- Appending to a `KeyNested` list no longer copies the key list a second time.
+
+### Fixed
+
+- Resolve zero-length `KeyNested` targets and relation sources that are
+  unhashable.
+- Update every primary key that shares an origin.
+- Support postponed `Union[X, None]` relation annotations.
+- Fix self-extension of nested lists and allow the first assignment to a nested
+  list without loading it.
+- Keep field access working on falsy entities.
+- Keep `ClassVar` as a class attribute, preserve an inherited primary key and
+  field priority under multiple inheritance, and isolate default values between
+  instances.
+- Fix short entity name lookup with aliases.
+- Preserve values when export keys are swapped, skip excluded fields before
+  resolving export values, and preserve reverse relations when preparing keys
+  fails.
+- Fix reassignment of nested fields with custom origins and drop deferred
+  back-references when a `KeyNested` list is replaced.
 
 ## 0.1.0
 
