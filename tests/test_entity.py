@@ -244,6 +244,25 @@ def test_mutable_defaults_are_isolated_between_instances():
     assert provided.options is raw_options
 
 
+def test_set_defaults_are_isolated_between_instances():
+    class Data(Entity):
+        labels = Field(default={"original"})
+
+    storage = Storage()
+    first = Data({}, storage)
+    second = Data({}, storage)
+
+    first.labels.add("changed")
+
+    assert first.labels == {"original", "changed"}
+    assert second.labels == {"original"}
+
+    raw_labels = {"provided"}
+    provided = Data({"labels": raw_labels}, storage)
+
+    assert provided.labels is raw_labels
+
+
 def test_diamond_inheritance_uses_the_overridden_field():
     class Base(Entity):
         value = "base"
