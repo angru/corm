@@ -101,7 +101,7 @@ def _annotation_entity_type(target):
 
 def proxy_factory(value: t.Any) -> t.Callable[[], t.Any]:
     def proxy():
-        if isinstance(value, (list, dict)):
+        if isinstance(value, (list, dict, set)):
             return deepcopy(value)
         return value
 
