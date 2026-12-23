@@ -63,7 +63,8 @@ def _relation_key(target: _RelationTarget) -> Hashable:
         hash(key)
     except TypeError:
         return _UnhashableRelation(target)
-    return key
+    # hash(key) succeeded above; type checkers cannot infer that from the union.
+    return t.cast(Hashable, key)
 
 
 def _relation_source_key(source: _RelationTarget) -> Hashable:
